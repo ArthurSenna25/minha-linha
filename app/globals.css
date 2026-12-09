@@ -11,7 +11,7 @@
   Tokens do Minha Linha no Tailwind. "inline" faz o utilitário usar o valor direto,
   então os nomes não brigam com as variáveis de app/tokens.css.
   Espaço: grade de 8 pt. space-1..4 = p-1..p-4; space-5 (24px) = 6; space-6 (32px) = 8;
-  space-7 (48px) = 12 ou "tap"; space-8 (64px) = 16 ou "btn-primary".
+  space-7 (48px) = 12 ou "toque"; space-8 (64px) = 16 ou "botao-primario".
 */
 @theme inline {
   --font-sans: var(--font-plex), "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -72,12 +72,13 @@
   --color-input: var(--border);
   --color-ring: var(--focus);
 
-  /* Tamanhos fixos */
-  --spacing-tap: 48px;
-  --spacing-btn: 56px;
-  --spacing-btn-primary: 64px;
-  --spacing-field: 64px;
-  --spacing-node: 48px;
+  /* Tamanhos fixos. Atenção: nomes de spacing viram utilitários (ml-*, p-*, h-*);
+     não use nomes que colidam com as classes ml-* de components/ui/minha-linha.css. */
+  --spacing-toque: 48px;
+  --spacing-botao: 56px;
+  --spacing-botao-primario: 64px;
+  --spacing-campo: 64px;
+  --spacing-no: 48px;
 
   /* Forma e sombra */
   --radius-sm: 8px;
