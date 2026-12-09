@@ -29,8 +29,10 @@
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).
 ## Decisões e premissas
-- 09/12 PWA, Google Maps Platform, Routes com otimização atrás de adaptador, Gemini Flash grátis — ADRS.md (propostas).
-- 09/12 REGRA: custo zero até vender/escalar, garantido por cotas abaixo da franquia + IA sem faturamento (ADR-005).
+- 09/12 PWA, otimização atrás de adaptador `otimizar()`, Gemini Flash grátis — ADRS.md.
+- 09/12 **REGRA MÁXIMA: sempre gratuito, nenhuma conta com cartão; se algo pedir cartão, parar.** Google Maps DESCARTADO (pedia cartão + pré-pagamento ~R$ 170). Mapas/endereços = Geoapify Free (3.000 créditos/dia, sem cartão); ordem pelo nosso código (vizinho mais próximo + 2-opt) — ADR-007 (substitui 002/003, revê 005).
+- 09/12 Entregas em **várias cidades da região**, não só Lins: geocodificação com filtro BR + viés para a base, sem retângulo; quantas cidades = premissa a confirmar.
+- 09/12 Spike `spike/geoapify/` (fora do git): 10 endereços públicos → 6 com número, 2 rua, 2 centro de cidade; 10 créditos. Falta o teste com 30 endereços reais (o motorista-piloto faz depois).
 ## Não verificado ainda
 - Todas as premissas de PLANO-MESTRE §10; nome "Minha Linha" (falta conferir INPI e registro.br); política da transportadora (R1).
 ## Usabilidade (hesitações observadas → correção)
@@ -42,6 +44,6 @@
 ## Mudanças de escopo aprovadas
 - —
 ## Backlog
-- Painel do gestor · janelas de horário (Route Optimization) · foto do canhoto · comando de voz "próxima" · app nativo/geofence · multi-empresa.
+- Painel do gestor · janelas de horário (Route Planner do Geoapify ou VROOM) · foto do canhoto · comando de voz "próxima" · app nativo/geofence · multi-empresa.
 ## Consumo
 - —

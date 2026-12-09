@@ -10,7 +10,7 @@ Data: 09/12/2026 · Status: proposta
 **Gatilho para revisitar:** pedido de chegada automática/geofence, Android Auto/CarPlay, ou falhas recorrentes de retomada no iPhone.
 
 # ADR-002 · Google Maps Platform para endereço, rota e mapa
-Data: 09/12/2026 · Status: proposta
+Data: 09/12/2026 · Status: **substituída pela ADR-007** (Google exige cartão e pré-pagamento)
 **Contexto:** o maior risco é achar o endereço certo no interior de SP. Os termos do Google proíbem usar resultado do Geocoding com mapa não-Google.
 **Alternativas:** 1) Google (Geocoding + Routes + Maps JS) 2) OpenStreetMap (Nominatim + ORS/VROOM + MapLibre) 3) Mapbox/HERE
 **Critérios:** qualidade de endereço BR, custo no volume do MVP, conformidade de termos, simplicidade.
@@ -19,7 +19,7 @@ Data: 09/12/2026 · Status: proposta
 **Gatilho para revisitar:** spike da F0 com < 90% de acerto, ou custo > US$ 20/mês.
 
 # ADR-003 · Otimização com `computeRoutes` + `optimizeWaypointOrder` (atrás de um adaptador)
-Data: 09/12/2026 · Status: proposta
+Data: 09/12/2026 · Status: **substituída pela ADR-007** (o adaptador `otimizar()` continua; muda o que fica atrás dele)
 **Contexto:** 10–25 paradas/dia, base fixa no fim, sem janelas rígidas (premissa).
 **Alternativas:** 1) Routes API com otimização (por requisição, ≤ 25 intermediárias) 2) Route Optimization API (por parada, janelas de horário, coleta/entrega) 3) Heurística própria com matriz de distâncias
 **Decisão:** 1, atrás da interface `otimizar(paradas, origem, destino) → ordem + km + min` em `lib/rota/`, para trocar por 2 sem mexer nas telas.
@@ -35,17 +35,30 @@ Data: 09/12/2026 · Status: proposta
 **Gatilho para revisitar:** antes de colegas usarem ou de vender → camada paga ou Cloudflare Workers AI (grátis sem cartão, Whisper + LLM; conferir política de dados e qualidade em pt-BR); acerto < 95% nas listas de ouro.
 
 # ADR-005 · Custo zero garantido por trava técnica (fase de testes)
-Data: 09/12/2026 · Status: proposta
+Data: 09/12/2026 · Status: **revista pela ADR-007** (a parte do Google caiu; a regra ficou mais dura: nenhum serviço com cartão)
 **Contexto:** regra do dono: nenhuma cobrança até vender ou escalar.
 **Alternativas:** 1) Serviços com franquia + travas que bloqueiam acima da franquia 2) Só serviços sem cartão (OpenStreetMap, Cloudflare) 3) Confiar em alerta de orçamento
 **Decisão:** 1 — cotas diárias do Google Maps abaixo da franquia mensal; IA em projeto sem faturamento; Vercel Hobby, Supabase Free, Upstash free; sem domínio próprio. Alerta de orçamento só avisa, não bloqueia, então não é trava.
 **Consequências:** exige cartão cadastrado no Google Cloud (nada cobrado dentro das cotas); ao bater a cota o recurso para e o app cai no modo manual; precisa de contador de uso.
 **Gatilho para revisitar:** venda, mais de 15 motoristas, ou cota batida mais de 2× por mês.
+**Revisão (09/12/2026, ADR-007):** vale a alternativa **2 — só serviços sem cartão**. Geoapify Free no lugar do Google Maps; IA em projeto sem faturamento; Vercel Hobby, Supabase Free, Upstash free. A trava passa a ser nossa: contador diário de créditos no banco, parando bem antes do limite e caindo no modo manual.
 
 # ADR-006 · Banco no Supabase (Postgres) em vez do Neon
 Data: 09/12/2026 · Status: aceita (decisão do dono)
 **Contexto:** precisamos de Postgres grátis para contas, linhas e paradas; o dono prefere o Supabase.
 **Alternativas:** 1) Supabase Free (só o Postgres) 2) Neon Free
 **Decisão:** 1 — projeto `minha-linha` em São Paulo, acesso pelo pooler (transaction, 6543) com Drizzle (`prepare: false`). Better Auth continua cuidando do login; não usamos Supabase Auth nem a API REST nesta fase.
-**Consequências:** região perto do motorista; projeto grátis pausa após ~7 dias sem uso (reativar no painel); teste em projeto ou schema separado. Os 8 nomes do `.env.example` não mudam.
+**Consequências:** região perto do motorista; projeto grátis pausa após ~7 dias sem uso (reativar no painel); teste em projeto ou schema separado. Os nomes do `.env.example` não mudaram com o Supabase (as 2 variáveis do Google viraram Geoapify na ADR-007).
 **Gatilho para revisitar:** pausas atrapalhando o piloto, ou limite do plano grátis atingido.
+
+# ADR-007 · Geoapify grátis (sem cartão) para endereço, mapa e distâncias; otimização no nosso código
+Data: 09/12/2026 · Status: aceita (decisão do dono) · substitui ADR-002 e ADR-003, revê ADR-005
+**Contexto:** **REGRA MÁXIMA do dono: sempre gratuito, sem cartão, nenhuma chance de cobrança. Se algo pedir cartão, parar.** Ao configurar o Google Maps Platform, o Google exigiu conta de faturamento com cartão e pré-pagamento de cerca de R$ 170. Isso viola a regra, então o Google saiu.
+**Alternativas:** 1) Geoapify plano Free (dados OpenStreetMap) 2) OpenRouteService (chave grátis) + Nominatim 3) Google Maps Platform (**DESCARTADA**: exige cartão e pré-pagamento) 4) Mapbox/HERE (pedem cartão ou têm termos de uso restritos; não avaliados a fundo)
+**Critérios:** zero cartão e zero risco de cobrança, qualidade de endereço em Lins e região, simplicidade, termos.
+**Decisão:** 1 — Geoapify Free para geocodificação (Geocoding API, 1 crédito por chamada), mapa (tiles; MapLibre) e distâncias/tempos (Route Matrix ou Routing). A **ordem das paradas é calculada pelo nosso código** (vizinho mais próximo + 2-opt sobre a matriz de distâncias/tempos), atrás da mesma interface `otimizar(paradas, origem, destino) → ordem + km + min` em `lib/rota/`. Route Planner do Geoapify e OpenRouteService/VROOM ficam como segunda implementação do adaptador. **[hipótese]** qual fonte de matriz usar (Geoapify Matrix ou ORS): decidir na F5 pelo custo em créditos.
+**Fatos conferidos em 09/12/2026 (geoapify.com/pricing e /pricing-details):** Free = 3.000 créditos/dia, até 5 requisições/s, **sem cartão**; limites "soft" (acima da cota eles avisam e pedem upgrade; podem bloquear a conta se o aviso for ignorado; não cobram sozinhos). Atribuição "Powered by Geoapify" + OpenStreetMap obrigatória. Custos: Geocoding/Autocomplete 1 crédito; Routing 1 crédito por par de pontos; Route Matrix máx(origens, destinos) × mín(origens, destinos, 10) créditos (matriz 26×26 ≈ 260); Route Planner locais² se < 10 locais, senão locais × 10 (27 locais ≈ 270); tile de mapa 0,25 crédito.
+**Spike 09/12 (10 endereços públicos de Lins/região):** 6 com número, 2 só rua (enviados sem número), 2 caíram no centro da cidade; 10 créditos. Falta o spike com 30 endereços reais (critério da F0: ≥ 90% certos sem correção).
+**Consequências:** nenhum cartão em lugar nenhum; nossa trava de uso passa a ser o **contador diário no banco** (parar bem abaixo de 3.000 créditos e cair no modo manual), porque a trava do fornecedor é só um aviso; atribuição visível no mapa e na tela de endereço; cobertura de número de casa depende do OpenStreetMap (mais fraca que a do Google no interior) → pin arrastável e agenda de endereços confirmados ganham importância. A regra antiga "resultado Google só com mapa Google" deixa de existir. Os links "Abrir no Waze / Google Maps" por coordenada continuam (são links públicos, sem chave e sem custo).
+**[hipótese]** a confirmar nos termos do Geoapify antes do piloto com colegas: se é permitido guardar coordenadas no nosso banco (agenda de endereços) e se o plano Free aceita uso comercial.
+**Gatilho para revisitar:** spike com < 90% de acerto nos 30 endereços reais; uso passar de ~2.000 créditos/dia; Geoapify mudar o plano Free ou pedir cartão.

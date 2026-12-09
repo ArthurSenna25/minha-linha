@@ -34,10 +34,10 @@
 | RF-04 | Entrada por foto (1–3 imagens; redesenhar em canvas para tirar EXIF e reduzir) | Should |
 | RF-05 | Extração por IA → JSON validado por Zod: tipo, cliente, endereço, número, bairro, cidade, observação, horário (se houver) | Must |
 | RF-06 | Tela de conferência editável; nada segue sem confirmação | Must |
-| RF-07 | Geocodificação Google com viés para a região da base e `components=country:BR`; classificar qualidade (exata/aproximada) | Must |
+| RF-07 | Geocodificação Geoapify (ADR-007) com filtro de país BR e **viés** para a base (sem restringir a Lins: entregas em várias cidades da região; a cidade vem do texto); classificar qualidade (exata/aproximada) | Must |
 | RF-08 | Confirmação por pin arrastável no mapa; salva como `confirmada_manual` | Must |
 | RF-09 | Agenda de endereços confirmados (reuso automático para clientes recorrentes) | Should |
-| RF-10 | Otimização: origem = GPS ou base; destino = base (configurável); até 25 intermediárias | Must |
+| RF-10 | Otimização: origem = GPS ou base; destino = base (configurável); ordem calculada pelo nosso `otimizar()` (vizinho mais próximo + 2-opt sobre matriz de distâncias do Geoapify, ADR-007) | Must |
 | RF-11 | Comparação com a ordem original (km/tempo) | Should |
 | RF-12 | Fixar primeira/última; reordenar à mão; recalcular | Should |
 | RF-13 | Modo rota: parada atual, link Waze/Maps por coordenada, Feito/Não deu/Pular, Desfazer 5 s, progresso | Must |
@@ -49,7 +49,7 @@
 | RF-19 | Ajustes: app de navegação, base, ponto de partida | Must |
 | RF-21 | Modo manual quando a cota do dia acabar ou a IA falhar: digitar/colar paradas, ordem à mão, links do Waze por endereço | Must |
 | RF-22 | Contador de chamadas por dia (geocodificação, otimização, IA) registrado no banco | Must |
-| RF-20 | Route Optimization API como 2ª implementação (janelas de horário, >25 paradas) | Won't (v1) — só se a F0 exigir |
+| RF-20 | Route Planner do Geoapify (ou VROOM) como 2ª implementação do `otimizar()` (janelas de horário) | Won't (v1) — só se a F0 exigir |
 
 ### Não funcionais
 | ID | Requisito |
@@ -59,9 +59,9 @@
 | RNF-03 | Compatibilidade: Android Chrome e iPhone Safari (navegador e instalado), larguras 360–430 px; desktop só funcional |
 | RNF-04 | Confiabilidade: nenhum estado perdido ao alternar com Waze/Maps (teste de campo) |
 | RNF-05 | Segurança: ASVS L1; autorização por dono em toda rota/action (linha e parada pertencem ao usuário); chaves restritas; rate limit em IA e mapas |
-| RNF-06 | **Custo zero garantido** na fase de testes (ADR-005): cotas diárias abaixo da franquia; IA em projeto sem faturamento; ao bater cota, o app degrada para modo manual com mensagem clara, sem quebrar o dia |
+| RNF-06 | **Custo zero garantido — REGRA MÁXIMA: sempre gratuito, sem cartão; se algo pedir cartão, parar** (ADR-005 revista pela ADR-007): nenhuma conta com cartão; contador diário de créditos do Geoapify cortando antes de 3.000/dia; IA em projeto sem faturamento; ao bater cota, o app degrada para modo manual com mensagem clara, sem quebrar o dia |
 | RNF-07 | Privacidade: áudio/foto não armazenados; IA recebe só o texto da lista; camada grátis da IA só com consentimento do usuário de teste; migrar antes de colegas/venda; retenção 90 dias **[premissa]** |
-| RNF-08 | Termos Google: resultados do Google só com mapa Google; atribuição exibida |
+| RNF-08 | Termos Geoapify/OpenStreetMap: atribuição "Powered by Geoapify" + "© OpenStreetMap" sempre visível; guardar coordenada só quando confirmada pelo motorista (regras de armazenamento do Geoapify **[hipótese: conferir nos termos]**) |
 
 ## 11. Modelo de dados
 PLANO-MESTRE §6.

@@ -3,15 +3,18 @@
 @AGENTS.md
 
 ## Contexto
-PWA mobile-first para motoristas de coleta e entrega (1º usuário: motorista da transportadora regional de Lins; até 15). Recebe a lista do dia por voz/foto/texto, a IA extrai as paradas, o Google otimiza a ordem e o app conduz parada a parada abrindo Waze/Maps. Nível: N2 + IA (triagem em docs/_projeto/PLANO-MESTRE.md §2). **Usabilidade é requisito central:** toda tela cumpre docs/_projeto/UX-E-USABILIDADE.md §2.
+PWA mobile-first para motoristas de coleta e entrega (1º usuário: motorista da transportadora regional de Lins; até 15). Recebe a lista do dia por voz/foto/texto, a IA extrai as paradas, o Geoapify acha os endereços, o nosso código calcula a melhor ordem e o app conduz parada a parada abrindo Waze/Maps. Nível: N2 + IA (triagem em docs/_projeto/PLANO-MESTRE.md §2). **Usabilidade é requisito central:** toda tela cumpre docs/_projeto/UX-E-USABILIDADE.md §2.
 
 ## Comandos
 dev: `pnpm dev` · build: `pnpm build` · lint: `pnpm lint` · tipos: `pnpm typecheck` · testes: `pnpm test` · e2e: `pnpm test:e2e`
 
+## REGRA MÁXIMA
+**SEMPRE GRATUITO. Sem cartão, sem plano pago, nenhuma chance de cobrança. Se qualquer serviço, conta, dependência ou passo pedir cartão, upgrade ou pré-pagamento: PARE e pergunte ao dono.** (Google Maps foi descartado por isso: ADR-007.)
+
 ## Regras do projeto (além das permanentes abaixo)
-- A IA só extrai e explica; **nunca** decide ordem, distância ou tempo (isso é da Routes API). Nada vai para a linha sem confirmação do motorista.
-- Resultados do Google só com mapa Google; atribuição visível. Guardar `place_id`; coordenada só quando confirmada pelo motorista.
-- **Custo zero (ADR-005):** nenhuma dependência ou serviço pago; nada que exija plano pago. Toda chamada a Google/IA passa pelo contador diário e, se a cota acabar, o app cai no modo manual sem quebrar.
+- A IA só extrai e explica; **nunca** decide ordem, distância ou tempo (isso é do `otimizar()` em `lib/rota/`, com distâncias do Geoapify). Nada vai para a linha sem confirmação do motorista.
+- Mapas e endereços: **Geoapify plano Free** (ADR-007). Atribuição "Powered by Geoapify" + © OpenStreetMap sempre visível. Coordenada guardada só quando confirmada pelo motorista.
+- **Custo zero (ADR-005 revista pela ADR-007):** nenhuma dependência ou serviço pago. Toda chamada ao Geoapify/IA passa pelo contador diário no banco (parar bem antes de 3.000 créditos/dia) e, se a cota acabar, o app cai no modo manual sem quebrar.
 - Áudio e foto nunca são salvos. Chamadas a IA e mapas: autenticadas, com rate limit por usuário e limite de tamanho.
 - Toda linha/parada/evento pertence a um usuário: checar dono em TODA rota e action.
 - Estado do modo rota salvo a cada ação (local + servidor); o app sempre retoma na parada atual.
