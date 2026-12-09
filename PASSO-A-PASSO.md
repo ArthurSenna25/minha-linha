@@ -191,4 +191,4 @@ para um motorista com 5 s de atenção.
 
 ## 5. Depois (contas, enquanto o resto roda)
 
-Siga `docs/_projeto/SETUP-CONTAS-E-CHAVES.md` nesta ordem: Neon (projeto `minha-linha`), Upstash, IA no Google AI Studio (projeto `minha-linha-ia`, **sem faturamento**) e por último Google Maps (projeto `minha-linha-mapas`, **cotas diárias antes de gerar as chaves**). Guarde as chaves num gerenciador de senhas; elas só vão para o `.env.local` na F2b.
+Siga `docs/_projeto/SETUP-CONTAS-E-CHAVES.md` nesta ordem: Supabase (projeto `minha-linha`, região São Paulo), Upstash, IA no Google AI Studio (projeto `minha-linha-ia`, **sem faturamento**) e por último Google Maps (projeto `minha-linha-mapas`, **cotas diárias antes de gerar as chaves**). Guarde as chaves num gerenciador de senhas; elas só vão para o `.env.local` na F2b.

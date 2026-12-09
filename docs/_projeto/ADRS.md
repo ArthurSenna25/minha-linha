@@ -38,6 +38,14 @@ Data: 09/12/2026 · Status: proposta
 Data: 09/12/2026 · Status: proposta
 **Contexto:** regra do dono: nenhuma cobrança até vender ou escalar.
 **Alternativas:** 1) Serviços com franquia + travas que bloqueiam acima da franquia 2) Só serviços sem cartão (OpenStreetMap, Cloudflare) 3) Confiar em alerta de orçamento
-**Decisão:** 1 — cotas diárias do Google Maps abaixo da franquia mensal; IA em projeto sem faturamento; Vercel Hobby, Neon free, Upstash free; sem domínio próprio. Alerta de orçamento só avisa, não bloqueia, então não é trava.
+**Decisão:** 1 — cotas diárias do Google Maps abaixo da franquia mensal; IA em projeto sem faturamento; Vercel Hobby, Supabase Free, Upstash free; sem domínio próprio. Alerta de orçamento só avisa, não bloqueia, então não é trava.
 **Consequências:** exige cartão cadastrado no Google Cloud (nada cobrado dentro das cotas); ao bater a cota o recurso para e o app cai no modo manual; precisa de contador de uso.
 **Gatilho para revisitar:** venda, mais de 15 motoristas, ou cota batida mais de 2× por mês.
+
+# ADR-006 · Banco no Supabase (Postgres) em vez do Neon
+Data: 09/12/2026 · Status: aceita (decisão do dono)
+**Contexto:** precisamos de Postgres grátis para contas, linhas e paradas; o dono prefere o Supabase.
+**Alternativas:** 1) Supabase Free (só o Postgres) 2) Neon Free
+**Decisão:** 1 — projeto `minha-linha` em São Paulo, acesso pelo pooler (transaction, 6543) com Drizzle (`prepare: false`). Better Auth continua cuidando do login; não usamos Supabase Auth nem a API REST nesta fase.
+**Consequências:** região perto do motorista; projeto grátis pausa após ~7 dias sem uso (reativar no painel); teste em projeto ou schema separado. Os 8 nomes do `.env.example` não mudam.
+**Gatilho para revisitar:** pausas atrapalhando o piloto, ou limite do plano grátis atingido.

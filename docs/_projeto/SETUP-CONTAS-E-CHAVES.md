@@ -26,8 +26,9 @@ Regras: nenhuma chave no chat, em print ou em arquivo versionado (só `.env.loca
 4. Lembrete: na camada grátis, o que é enviado pode ser usado pelo Google. Só o motorista-piloto usa nesta fase, com o consentimento dele.
 Plano B grátis sem cartão: Cloudflare Workers AI (10.000 "neurons"/dia; Whisper para áudio).
 
-## 3. Neon (grátis)
-Projeto "minha-linha", região mais próxima disponível; branches `main` e `teste`. `DATABASE_URL`.
+## 3. Supabase (grátis)
+Projeto "minha-linha" no plano grátis (Free), região **South America (São Paulo)**. Guarde a senha do banco num gerenciador de senhas. Em **Connect**, copie a connection string do **pooler** (Transaction, porta 6543) e salve como `DATABASE_URL` só no `.env.local` e na Vercel. Com Drizzle + postgres.js no pooler, usar `prepare: false`.
+Atenção: o plano grátis **pausa o projeto depois de cerca de 7 dias sem uso** (reativa pelo painel). Para teste, use um **segundo projeto grátis** (`minha-linha-teste`) ou um schema `teste` no mesmo banco; nunca rode teste contra os dados do piloto.
 
 ## 4. Upstash Redis (grátis)
 `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`.
@@ -36,7 +37,7 @@ Projeto "minha-linha", região mais próxima disponível; branches `main` e `tes
 `BETTER_AUTH_SECRET` (gerado localmente), `BETTER_AUTH_URL` = URL `https://<projeto>.vercel.app`.
 
 ## 6. GitHub + Vercel (grátis)
-Repo **público** (decisão de 09/12/2026): só docs genéricos, nunca dados reais; Secret scanning e Push protection ligados. `.gitignore` com `.env*` e `.claude/settings.local.json` antes do 1º commit. Vercel Hobby (uso pessoal, sem receita), **sem domínio próprio** nesta fase. 2FA em GitHub, Vercel, Neon e Google.
+Repo **público** (decisão de 09/12/2026): só docs genéricos, nunca dados reais; Secret scanning e Push protection ligados. `.gitignore` com `.env*` e `.claude/settings.local.json` antes do 1º commit. Vercel Hobby (uso pessoal, sem receita), **sem domínio próprio** nesta fase. 2FA em GitHub, Vercel, Supabase e Google.
 
 ## 7. No celular do motorista-piloto
 Waze e/ou Google Maps atualizados · permitir localização, microfone e câmera quando o app pedir · instalar pela tela inicial.
@@ -45,4 +46,4 @@ Waze e/ou Google Maps atualizados · permitir localização, microfone e câmera
 - [ ] Google Cloud → Faturamento: R$ 0,00 no mês
 - [ ] Cotas diárias continuam abaixo da franquia
 - [ ] Projeto da IA continua sem faturamento
-- [ ] Vercel, Neon, Upstash no plano grátis
+- [ ] Vercel, Supabase, Upstash no plano grátis (e projeto Supabase não pausado)

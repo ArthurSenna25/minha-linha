@@ -45,7 +45,7 @@ Fora de escopo: app nativo, painel de gestor, multi-empresa, cobrança,
   rastreamento ao vivo, assinatura do recebedor, foto de canhoto, integração
   com o sistema da transportadora, navegação própria, modo offline completo.
 Stack: Next.js 16 + TS + Tailwind v4 + shadcn (só o usado) + PWA (manifest) ·
-  Neon + Drizzle · Better Auth (usuário + senha, contas criadas pelo admin) ·
+  Supabase (Postgres) + Drizzle · Better Auth (usuário + senha, contas criadas pelo admin) ·
   Vercel AI SDK + Gemini Flash (camada GRATUITA na fase de testes) · Google Maps Platform
   (Geocoding, Routes com otimização, Maps JS) · Upstash Ratelimit · Vercel.
 Docs que vou ler: 02, 03, 05, 07, 08, 09 (por gatilho).
@@ -84,7 +84,7 @@ Estimativa: 12–20 janelas de 5 h do Claude Code (indicativa; meça na F2).
 | Extração | **1 modelo multimodal (texto/áudio/foto → JSON validado por Zod), camada grátis do Gemini** | Uma chamada faz transcrição + separação + classificação, a custo zero. A IA **só extrai**; quem calcula rota é o Google (docs/05 §8) | Cloudflare Workers AI (grátis sem cartão: 10.000 "neurons"/dia, Whisper para áudio) se a privacidade da camada grátis do Gemini virar problema |
 | Custo | **Zero garantido por trava** | Cotas diárias abaixo da franquia + chave de IA em projeto sem faturamento (§7) | — |
 | Login | **Better Auth, usuário + senha simples; conta criada pelo admin** | 1 a 15 motoristas conhecidos; nada de e-mail/SMS para configurar | Link mágico por WhatsApp no futuro |
-| Dados | **Neon + Drizzle** | Já dominado; histórico e retomada da linha | — |
+| Dados | **Supabase (Postgres) + Drizzle** | Já dominado; histórico e retomada da linha | — |
 
 ---
 
@@ -132,7 +132,7 @@ Regras: migração aplicada **antes** do código que depende dela, com rollback 
 | **Google Maps** (Geocoding, Routes, Maps JS) | Franquia grátis mensal por SKU | **Cotas diárias abaixo da franquia** (Cloud Console → Quotas). Ex.: Geocoding 300/dia (~9.000/mês < 10.000), Routes Pro 150/dia (~4.500 < 5.000), Routes Essentials 100/dia, Maps JS 300/dia | A API recusa o pedido; o app mostra "limite do dia atingido" e o motorista segue pelo modo manual (digitar no Waze) |
 | **IA (Gemini)** | Camada **gratuita** da API | Chave criada num **projeto Google SEM faturamento** (não existe como cobrar) | Erro de limite; o app oferece colar/digitar e o motorista confere à mão |
 | **Hospedagem** | Vercel Hobby (uso pessoal, não comercial) | Plano grátis não cobra; sem domínio próprio (usa `.vercel.app`) | Limite do plano; irrelevante para 1–15 usuários |
-| **Banco** | Neon free | Plano grátis | Banco suspende por inatividade (1º acesso lento) |
+| **Banco** | Supabase Free | Plano grátis | Projeto pausa após ~7 dias sem uso (reativar no painel) |
 | **Rate limit** | Upstash free | Plano grátis | — |
 | **Domínio, e-mail, SMS** | Não usa | Login por usuário+senha criado por você | — |
 

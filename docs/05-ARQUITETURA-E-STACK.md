@@ -25,7 +25,7 @@ Em N0/N1 basta §1 e §3 (linhas N0/N1).
 | Framework | Next.js (App Router) SSG, TypeScript strict | idem | idem | idem |
 | Estilo/UI | Tailwind v4 + shadcn/ui só do usado | idem | idem | idem + doc de componentes |
 | Conteúdo | arquivos/props | MDX ou headless CMS se o cliente edita | CMS ou painel próprio | idem |
-| Dados | — | — | Neon (Postgres) + Drizzle | + filas/jobs, DR |
+| Dados | — | — | Supabase (Postgres) + Drizzle | + filas/jobs, DR |
 | Auth | — | — | Better Auth + RBAC (admin) | + MFA, papéis múltiplos |
 | Validação | Zod (servidor) | idem | Zod client+server + React Hook Form | idem |
 | E-mail | Resend (ou WhatsApp link) | idem | Resend + React Email | idem |

@@ -35,7 +35,7 @@
 
 | Tecnologia | Para quê | Nível | Regra/cuidado |
 |---|---|---|---|
-| Neon | Postgres serverless | N2 | Use a string "pooled" em serverless |
+| Supabase | Postgres gerenciado (usamos só o banco) | N2 | Em serverless use a string do pooler (porta 6543) com `prepare: false` |
 | Drizzle ORM | Schema e queries tipadas | N2 | Migrações versionadas; nunca editar migração aplicada |
 | Supabase (Postgres, Auth, RLS) | Banco + auth gerenciados | N3 (ou N2 se justificar) | **RLS em toda tabela**; plano Free pausa por inatividade (precisa de keep-alive) e logins anônimos têm limite por IP; contas descartáveis p/ demo |
 | Gemini API (e outros LLMs) | Extração multimodal e chat | N3 | Plano gratuito pode usar a entrada: só dado fictício; ver `05 §8` |

@@ -21,7 +21,7 @@ CONTEXTO: @docs/_projeto/PROGRESS.md @docs/_projeto/DESIGN.md @docs/_projeto/PLA
 FAÇA: create-next-app (TS strict, Tailwind v4, App Router) · leia AGENTS.md e
 node_modules/next/dist/docs antes de gerar código · shadcn init (só componentes
 usados) · tokens do DESIGN.md no @theme · fonte via next/font · app/manifest.ts
-(standalone, ícones 192/512, cor do tema) · Neon + Drizzle com o schema da §6
+(standalone, ícones 192/512, cor do tema) · Supabase (Postgres, pooler) + Drizzle com o schema da §6
 (migração aplicada e rollback testado) · Better Auth usuário+senha, sem cadastro
 público; script de seed para criar conta · getDb/getAuth lazy · layout mobile com
 safe-area · tela Entrar e Início (estado vazio) conforme o design · deploy Vercel.
