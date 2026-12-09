@@ -1,6 +1,6 @@
 # PROGRESS — Minha Linha (manter ≤ 40 linhas; o Claude lê só isto ao retomar)
 
-**Nível:** N2 + IA · **Fase atual:** F0 Validação (F2a concluída em paralelo) · **Atualizado:** 09/12/2026
+**Nível:** N2 + IA · **Fase atual:** F0 Validação (F2a concluída; design system portado) · **Atualizado:** 09/12/2026
 
 ## Feito
 - Planejamento: PLANO-MESTRE, PRODUCT, ADRS, UX-E-USABILIDADE, prompts.
@@ -13,6 +13,15 @@
 - Template trouxe cacheComponents + partialPrefetching (mantidos); AGENTS.md integrado via @AGENTS.md no CLAUDE.md.
 - Docs mantêm "Lins"/nomes por decisão do dono. lib/rota/ordem.ts é só helper do teste de fumaça.
 - NÃO verificado: iPhone real/instalação do PWA, produção/Vercel, e2e no CI, Lighthouse, ícones finais.
+
+## Design system + Supabase nos docs — 09/12/2026 (branch feat/design-system, sem push)
+- Banco = Supabase (ADR-006); docs trocados de Neon para Supabase; .env.example com os mesmos 8 nomes.
+- app/tokens.css (light/dark via data-theme) + @theme inline no globals.css; IBM Plex Sans 400–700 via next/font/local.
+- components/ui: Button, TypeChip, StopCard, StopNode, DayProgress, OfflineBanner, BottomSheet, TextField, RouteLine (+ minha-linha.css do pacote).
+- /design: vitrine interna (noindex, fora da navegação, só exemplos) nos dois temas.
+- Testes: 18 Vitest novos (renderToStaticMarkup, sem dependência nova) + e2e/design.spec.ts.
+- Diferenças do pacote: StopCard sem onClick no cartão (ações vão como filhos); RouteLine exige `stops` (sem paradas inventadas).
+- NÃO verificado: screenshot 360/390 conferido a olho, iPhone real, contraste medido com ferramenta.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
