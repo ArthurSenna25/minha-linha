@@ -1,0 +1,38 @@
+// Ícones de traço (24x24, 2,5 px), herdam a cor do texto. Sempre ao lado de uma palavra.
+const ICONES = {
+  entrega:
+    "M3 6.5l6-3 6 3v7l-6 3-6-3z M3 6.5l6 3 6-3 M9 9.5v7 M17 12h5 M20 9.5L22.5 12 20 14.5",
+  coleta:
+    "M9 6.5l6-3 6 3v7l-6 3-6-3z M9 6.5l6 3 6-3 M15 9.5v7 M1.5 12h5.5 M5 9.5L7.5 12 5 14.5",
+  check: "M4 12.5l5 5L20 6.5",
+  x: "M6 6l12 12 M18 6L6 18",
+  question: "M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4 M12 18.2v.1",
+  wifioff:
+    "M2 8.5a15 15 0 0 1 5-3 M22 8.5a15 15 0 0 0-8-3.4 M5 12.5a10 10 0 0 1 3.5-2 M19 12.5a10 10 0 0 0-3-2 M8.5 16a5 5 0 0 1 7 0 M12 19.5v.1 M3 3l18 18",
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5 11a7 7 0 0 0 14 0 M12 18v3",
+  nav: "M4 12l16-8-6 16-2-7z",
+} as const;
+
+export type IconName = keyof typeof ICONES;
+
+export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
+  return (
+    <svg
+      className="ml-icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {ICONES[name].split(" M").map((d, i) => (
+        <path key={i} d={(i ? "M" : "") + d} />
+      ))}
+    </svg>
+  );
+}
