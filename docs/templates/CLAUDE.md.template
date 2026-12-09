@@ -1,0 +1,34 @@
+# CLAUDE.md — [NOME DO PROJETO]
+@docs/00-TRIAGEM-E-PROFUNDIDADE.md
+
+## Contexto
+[1–3 linhas: cliente, objetivo, público, CTA principal.] Nível: N_ (triagem aprovada em docs/_projeto/PRODUCT.md).
+
+## Comandos
+dev: `pnpm dev` · build: `pnpm build` · lint: `pnpm lint` · tipos: `pnpm tsc --noEmit` · testes: `pnpm test` (N2+)
+
+## Regras permanentes
+- Profundidade proporcional ao nível. Nenhuma camada, lib ou dependência extra sem justificativa de 1 linha.
+- Server Components por padrão; `"use client"` só com interatividade real.
+- Valide toda entrada com Zod no servidor. Nunca interpole entrada em SQL.
+- Nunca mascarar erro (`any`, `@ts-ignore`, `.d.ts` falso). Mesmo erro 3×: pare e diagnostique a causa raiz.
+- Dependência: uma por vez; confirmar que o pacote existe e é o correto; validar antes da próxima.
+- Nunca ler nem imprimir `.env`/chaves. Segredos só em `.env.local`.
+- Seção visual pronta = screenshot Playwright (mobile + desktop) conferido, não "o código parece certo".
+- Comando com saída longa: filtre. Em diagnóstico, se a saída parecer cortada, use `rtk bypass <cmd>`.
+- Nunca invente dado do cliente (preço, depoimento, link, coordenada): use `//TROCAR` / "a confirmar". Promessa na copy ≤ o que o produto faz.
+- Não diga "pronto" sem checar o estado real (merge, deploy, build) e liste o que NÃO foi verificado.
+- Bug: erro real (console/Network/log) antes de teoria; auditoria só leitura antes de editar (`docs/templates/prompt-bug-diagnostico.md`).
+- Parar com ~70% da janela: commit + `PROGRESS.md`. Um terminal por pasta/worktree.
+- Não faça extras fora do escopo; ideias vão para o Backlog em `docs/_projeto/PROGRESS.md`.
+
+## Quando ler cada doc (só se o gatilho ocorrer)
+requisitos/briefing → `docs/03` · visual/UI/motion/a11y → `docs/04` · stack/arquitetura → `docs/05` ·
+banco (N2+) → `docs/07` · auth/forms com dados/upload/pagamento/LGPD → `docs/08` · QA/entrega → `docs/09` ·
+planejamento N2+ → `docs/02` · tokens/ferramentas/diagnóstico → `docs/10` · IA no produto → `docs/05 §8` e `08 §7` · segredos/CVE → `docs/08 §6` · equipe/PRs/vendas → `docs/12` (só se eu pedir).
+
+## Fluxo por fase
+Explorar (plan mode, se couber) → plano curto → implementar → verificar (build/lint/tsc + screenshot) → commit → atualizar `docs/_projeto/PROGRESS.md` (≤ 15 linhas) → `/clear` ao mudar de assunto.
+
+## Ferramentas (precedência — ver docs/10 §7)
+Plano/TDD/debug: superpowers · Código: Graphify · Docs de lib: Context7 · Visual: Claude Design → Impeccable/frontend-design · Verificação: Playwright (webkit) · ECC só quando pedido.
