@@ -21,7 +21,9 @@
 - /design: vitrine interna (noindex, fora da navegação, só exemplos) nos dois temas.
 - Testes: 18 Vitest novos (renderToStaticMarkup, sem dependência nova) + e2e/design.spec.ts.
 - Diferenças do pacote: StopCard sem onClick no cartão (ações vão como filhos); RouteLine exige `stops` (sem paradas inventadas).
-- NÃO verificado: screenshot 360/390 conferido a olho, iPhone real, contraste medido com ferramenta.
+- Verificado no notebook: lint, typecheck, 19 Vitest, build, 16 e2e (chromium+webkit 360/390); screenshot webkit 360 conferido.
+- Lição: nome de spacing no @theme vira utilitário (ex.: --spacing-btn gerava ml-btn = margem); evitar nomes que colidam com classes ml-*.
+- NÃO verificado: iPhone real, contraste medido com ferramenta, fonte do sistema em 130%.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
