@@ -1,0 +1,19 @@
+// Dados SÓ de teste (exemplos, não são contas reais).
+export const PROJETOS = ["chromium-360", "chromium-390", "webkit-360", "webkit-390"] as const;
+
+/**
+ * Contas por projeto: os projetos rodam em paralelo e o limite de tentativas
+ * é por usuário, então dividir a mesma conta faria um teste bloquear o outro.
+ */
+const sufixo = (projeto: string) => projeto.replace(/[^a-z0-9]/g, "");
+export const usuarioMotorista = (projeto: string) => `motorista.${sufixo(projeto)}`;
+export const usuarioBloqueio = (projeto: string) => `bloqueio.${sufixo(projeto)}`;
+
+export const E2E = {
+  portaApp: 3100,
+  portaBanco: 5544,
+  baseURL: "http://localhost:3100",
+  secret: "segredo-so-de-teste-e2e-0123456789abcdef",
+  nomeMotorista: "Motorista Exemplo",
+  senha: "senha-exemplo-123",
+} as const;

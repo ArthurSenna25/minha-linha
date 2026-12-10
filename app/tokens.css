@@ -1,0 +1,113 @@
+/* Minha Linha — tokens do design system (portado de tokens.css do Claude Design).
+   Temas: light (padrão) e dark via data-theme no <html> ou em qualquer contêiner. */
+:root, [data-theme="light"] {
+  --surface-100: #f5f4ef; /* Fundo da tela inteira. Texto `ink` e `ink-muted` leem sobre ele. */
+  --surface-raised: #ffffff; /* Cartões, folha inferior e campos. Texto `ink` e `ink-muted` leem sobre ele. */
+  --surface-sunken: #e6e4dc; /* Fundo de poço: trilho da barra de progresso, cartão pendente desativado. Texto `ink` lê sobre ele. */
+  --ink: #12161a; /* Texto principal e números. 7:1 ou mais sobre `surface-100`, `surface-raised` e `surface-sunken` nos dois temas. */
+  --ink-muted: #38414a; /* Texto de apoio (cidade, observação, rótulos). Mínimo 7:1 sobre `surface-100` e `surface-raised`. Nunca use cinza mais claro que isso. */
+  --border: #5f6872; /* Contorno de campo, botão secundário e marcas que carregam sentido. 3:1 ou mais sobre `surface-100` e `surface-raised`. */
+  --border-subtle: #cfccc2; /* Divisória decorativa entre cartões. Nunca carrega sentido sozinha. */
+  --action: #171c21; /* Fundo do botão primário (grafite no claro, claro no escuro). Texto `on-action` lê sobre ele. */
+  --on-action: #ffffff; /* Texto e ícone sobre `action`. */
+  --action-pressed: #000000; /* Fundo do botão primário enquanto pressionado. */
+  --focus: #0b57d0; /* Anel de foco, sólido de 3 px. 3:1 ou mais sobre `surface-100` e `surface-raised`. */
+  --scrim: #0a0e1299; /* Cortina atrás da folha inferior. */
+  --entrega: #0b4fb3; /* Cor FIXA de ENTREGA. Sempre com ícone de caixa saindo e a palavra "Entrega". Texto `on-entrega` lê sobre ela. */
+  --on-entrega: #ffffff; /* Texto e ícone sobre `entrega`. */
+  --entrega-tint: #dde8f8; /* Fundo suave para destacar contexto de Entrega. Texto `entrega-ink` lê sobre ele. */
+  --entrega-ink: #0a3d8c; /* Texto em azul sobre `entrega-tint`. */
+  --coleta: #f08a00; /* Cor FIXA de COLETA. Sempre com ícone de caixa entrando e a palavra "Coleta". Texto `on-coleta` lê sobre ela. */
+  --on-coleta: #1b1000; /* Texto e ícone sobre `coleta`. */
+  --coleta-tint: #ffe9c7; /* Fundo suave para destacar contexto de Coleta. Texto `coleta-ink` lê sobre ele. */
+  --coleta-ink: #733b00; /* Texto em âmbar sobre `coleta-tint`. */
+  --feito: #0b5d2e; /* Estado FEITO. Sempre com ✓ e a palavra "Feito". Também preenche a linha já percorrida. Texto `on-feito` lê sobre ele. */
+  --on-feito: #ffffff; /* Texto e ícone sobre `feito`. */
+  --feito-tint: #d9f0e1; /* Fundo do cartão de parada feita. Texto `feito-ink` lê sobre ele. */
+  --feito-ink: #0b4f28; /* Texto verde sobre `feito-tint`. */
+  --nao-deu: #b42318; /* Estado NÃO DEU. Sempre com ✕ e a palavra "Não deu". Verde e vermelho não se distinguem só pela cor: o ícone e a palavra são obrigatórios. Texto `on-nao-deu` lê sobre ele. */
+  --on-nao-deu: #ffffff; /* Texto e ícone sobre `nao-deu`. */
+  --nao-deu-tint: #fbe0dd; /* Fundo do cartão de parada que não deu. Texto `nao-deu-ink` lê sobre ele. */
+  --nao-deu-ink: #8e1b12; /* Texto vermelho sobre `nao-deu-tint`. */
+  --duvidoso: #ffd21f; /* Estado DUVIDOSO / CONFIRMAR. Sempre com "?" e a palavra "Confirmar", e contorno tracejado no cartão. Texto `on-duvidoso` lê sobre ele. */
+  --on-duvidoso: #1c1500; /* Texto e ícone sobre `duvidoso`. */
+  --duvidoso-tint: #fff3bf; /* Fundo do cartão duvidoso e da faixa "Sem sinal". Texto `duvidoso-ink` lê sobre ele. */
+  --duvidoso-ink: #5c4600; /* Texto sobre `duvidoso-tint`. */
+  --pendente: #5f6872; /* Estado PENDENTE: neutro, só contorno e número. Mesmo valor de `border`. */
+  --line-todo: var(--border); /* A linha ainda não percorrida: tracejada, 4 px. Marca com sentido, 3:1 ou mais. */
+  --line-done: var(--feito); /* A linha já percorrida: contínua, 4 px, preenche conforme o dia avança. */
+  --shadow-1: 0 1px 2px #12161a1f, 0 1px 1px #12161a14; /* Cartão em repouso. */
+  --shadow-2: 0 4px 12px #12161a29, 0 1px 3px #12161a1f; /* Cartão da parada atual e botão em destaque. */
+  --shadow-sheet: 0 -6px 24px #12161a33; /* Folha inferior sobre a cortina. */
+}
+[data-theme="dark"] {
+  --surface-100: #0e1215;
+  --surface-raised: #181e24;
+  --surface-sunken: #232b33;
+  --ink: #f2f4f5;
+  --ink-muted: #c5ccd3;
+  --border: #8e99a5;
+  --border-subtle: #34404a;
+  --action: #f2f4f5;
+  --on-action: #0e1215;
+  --action-pressed: #d5dadf;
+  --focus: #8dbaff;
+  --scrim: #000000b8;
+  --entrega: #7baeff;
+  --on-entrega: #051633;
+  --entrega-tint: #17284a;
+  --entrega-ink: #bbd5ff;
+  --coleta: #ffb43a;
+  --on-coleta: #1b1000;
+  --coleta-tint: #3d2a08;
+  --coleta-ink: #ffd59a;
+  --feito: #62d48d;
+  --on-feito: #04210f;
+  --feito-tint: #123222;
+  --feito-ink: #a6ebc0;
+  --nao-deu: #ff8b7f;
+  --on-nao-deu: #2a0805;
+  --nao-deu-tint: #3f1512;
+  --nao-deu-ink: #ffc2ba;
+  --duvidoso: #ffd21f;
+  --on-duvidoso: #1c1500;
+  --duvidoso-tint: #3a3000;
+  --duvidoso-ink: #ffe680;
+  --pendente: #8e99a5;
+  --line-todo: var(--border);
+  --line-done: var(--feito);
+  --shadow-1: 0 1px 2px #00000080;
+  --shadow-2: 0 4px 12px #00000099;
+  --shadow-sheet: 0 -6px 24px #000000b3;
+}
+:root {
+  --space-1: 4px; /* Respiro mínimo entre ícone e palavra dentro do chip. */
+  --space-2: 8px; /* Entre linhas de texto de um mesmo cartão. */
+  --space-3: 12px; /* Espaço mínimo entre botões que fazem coisas diferentes. */
+  --space-4: 16px; /* Padding de cartão e margem lateral da tela. */
+  --space-5: 24px; /* Entre cartões e entre blocos da tela. */
+  --space-6: 32px; /* Entre seções. */
+  --space-7: 48px; /* Área de toque mínima (ícones e controles pequenos). */
+  --space-8: 64px; /* Altura do botão primário. */
+  --radius-sm: 8px; /* Chip e marcador pequeno. */
+  --radius-md: 12px; /* Botões, campos e cartões. O raio padrão: médio, sem exagero. */
+  --radius-lg: 16px; /* Folha inferior (cantos de cima) e cartão da parada atual. */
+  --radius-full: 999px; /* Nó numerado da linha e trilho da barra de progresso. */
+  --tap-min: 48px; /* Área de toque mínima, mesmo em ícones. */
+  --button-secondary: 56px; /* Altura do botão secundário, perigo e só texto. */
+  --button-primary: 64px; /* Altura do botão primário: largura total, base da tela. */
+  --field-height: 64px; /* Altura do campo de texto grande. */
+  --node-size: 48px; /* Diâmetro do nó numerado da linha. */
+  --line-width: 4px; /* Espessura do traço da linha. */
+  --font-sans: var(--font-plex), "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-endereco: 600 24px/30px var(--font-sans); /* Endereço da parada. Entre 22 e 26 px; 24 px é o padrão, 26 px na parada atual. */
+  --text-endereco-atual: 700 26px/32px var(--font-sans); /* Endereço no cartão da parada atual, o item mais forte da tela. */
+  --text-numero-parada: 700 28px/32px var(--font-sans); /* Número da parada dentro do nó da linha. Dígitos de mesma largura. */
+  --text-corpo: 400 18px/26px var(--font-sans); /* Texto corrido e cliente. Nunca abaixo de 17 px. */
+  --text-corpo-forte: 600 18px/26px var(--font-sans); /* Títulos de folha e destaques dentro do corpo. */
+  --text-botao: 700 20px/24px var(--font-sans); /* Rótulo de botão primário e secundário. */
+  --text-rotulo: 600 15px/20px var(--font-sans); /* Rótulo de chip, campo e legenda. Nunca abaixo de 14 px. */
+  --text-apoio: 500 14px/20px var(--font-sans); /* Menor texto do app: dica e legenda. Sempre `ink-muted` ou `ink`. */
+  --text-progresso: 700 22px/28px var(--font-sans); /* Contador do dia na barra de progresso. Dígitos tabulares. */
+  --text-metrica: 700 32px/36px var(--font-sans); /* Km, horário e economia na tela "Linha montada". */
+}

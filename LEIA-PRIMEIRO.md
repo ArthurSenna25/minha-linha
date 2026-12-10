@@ -2,7 +2,7 @@
 
 1. **Leia** `docs/_projeto/PLANO-MESTRE.md` (15 min) e `docs/_projeto/UX-E-USABILIDADE.md` (10 min).
 2. **Fase 0 com o motorista-piloto** — `docs/_projeto/VALIDACAO-COM-O-MOTORISTA.md`: conversa, foto do papel, registro de 1 dia, teste do Spoke. Traga as respostas para o chat: elas podem mudar 2 decisões (mais de 25 paradas ou horários rígidos de coleta).
-3. **Contas e chaves, custo zero** — `docs/_projeto/SETUP-CONTAS-E-CHAVES.md`: cotas diárias do Google abaixo da franquia (é o que impede cobrança), IA em projeto sem faturamento, Neon/Upstash/Vercel grátis, repo público (sem dados reais nem chaves).
+3. **Contas e chaves, custo zero** — `docs/_projeto/SETUP-CONTAS-E-CHAVES.md`: **regra máxima: sempre gratuito, nenhuma conta com cartão** (Geoapify Free para mapas e endereços; Google Maps descartado), IA em projeto sem faturamento, Supabase/Upstash/Vercel grátis, repo público (sem dados reais nem chaves).
 4. **Spike** (1 sessão do Claude Code em pasta descartável): 30 endereços + 3 listas reais. Só siga se bater as metas.
 5. **Claude Design** — `docs/_projeto/PROMPT-CLAUDE-DESIGN.md` A → F. Teste o protótipo com o motorista-piloto **antes** do handoff. ⚠ Exporte antes de 14/12/2026.
 6. **Repositório** (feito em 09/12/2026, só falta a F2a do `PASSO-A-PASSO.md` §3): copie o `docs/` do docs-kit v5 para a raiz, depois esta pasta por cima (`CLAUDE.md` na raiz, `docs/_projeto/`).

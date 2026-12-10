@@ -46,6 +46,7 @@ next-env.d.ts
 # projeto
 .claude/settings.local.json
 dados-reais/
+spike/
 *.m4a
 *.zip
 

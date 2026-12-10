@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Spikes descartáveis e dados reais ficam fora do lint (e do git).
+    "spike/**",
+    "dados-reais/**",
   ]),
 ]);
 

@@ -25,9 +25,9 @@ Instalar o plano grátis (até 10 paradas), montar metade da linha nele. Pergunt
 
 ## 4. Spike técnico (1 sessão do Claude Code, em pasta descartável)
 Com chaves de teste e dados reais anonimizados:
-- **Geocodificação:** 30 endereços reais da região (do papel) no Geocoding API com viés para Lins. Conferir no mapa: certo / aproximado / errado. **Meta ≥ 90% certo.**
+- **Geocodificação:** 30 endereços reais da região (do papel, de **todas as cidades** onde ele entrega, não só Lins) no Geocoding do Geoapify com filtro BR e viés para a base (script pronto em `spike/geoapify/`). Conferir no mapa: certo / aproximado / errado. **Meta ≥ 90% certo.**
 - **Extração:** 3 listas reais (1 foto, 1 áudio dele falando, 1 texto) no modelo Flash com esquema Zod. **Meta ≥ 95% das paradas certas** (tipo + endereço + cidade).
-- **Otimização:** a ordem do dia registrado vs. a ordem otimizada (km/tempo da Routes API). Anotar a diferença: é a primeira evidência de valor.
+- **Otimização:** a ordem do dia registrado vs. a ordem otimizada (km/tempo pela matriz de distâncias do Geoapify, ADR-007). Anotar a diferença: é a primeira evidência de valor.
 
 ## Gate da F0
 Seguir para F1 só se: spike nas metas **e** motorista-piloto quer usar **e** R1 sem bloqueio conhecido. Se a geocodificação falhar, o próximo passo é investigar o tipo de endereço que falha (rural, rodovia, distrito) antes de qualquer tela.

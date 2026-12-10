@@ -91,8 +91,8 @@ FAÇA:
 4. .gitignore ANTES do 1º commit: o do template + .env*, !.env.example,
    .claude/settings.local.json, dados-reais/, *.m4a, *.zip, test-results/,
    playwright-report/.
-5. .env.example só com NOMES das variáveis (sem valores): GOOGLE_MAPS_SERVER_KEY,
-   NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY, GOOGLE_GENERATIVE_AI_API_KEY, DATABASE_URL,
+5. .env.example só com NOMES das variáveis (sem valores): GEOAPIFY_API_KEY,
+   NEXT_PUBLIC_GEOAPIFY_BROWSER_KEY, GOOGLE_GENERATIVE_AI_API_KEY, DATABASE_URL,
    UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, BETTER_AUTH_SECRET, BETTER_AUTH_URL.
 6. shadcn init (nenhum componente ainda).
 7. Vitest (lógica pura) e Playwright (chromium + webkit, viewports 360x800 e 390x844),
@@ -191,4 +191,4 @@ para um motorista com 5 s de atenção.
 
 ## 5. Depois (contas, enquanto o resto roda)
 
-Siga `docs/_projeto/SETUP-CONTAS-E-CHAVES.md` nesta ordem: Neon (projeto `minha-linha`), Upstash, IA no Google AI Studio (projeto `minha-linha-ia`, **sem faturamento**) e por último Google Maps (projeto `minha-linha-mapas`, **cotas diárias antes de gerar as chaves**). Guarde as chaves num gerenciador de senhas; elas só vão para o `.env.local` na F2b.
+Siga `docs/_projeto/SETUP-CONTAS-E-CHAVES.md` nesta ordem: Supabase (projeto `minha-linha`, região São Paulo), Upstash, IA no Google AI Studio (projeto `minha-linha-ia`, **sem faturamento**) e o Geoapify (https://myprojects.geoapify.com, plano Free, **sem cartão**; já feito em 09/12/2026). O Google Maps foi **descartado** porque pedia cartão e pré-pagamento (ADR-007). **Regra máxima: se qualquer tela pedir cartão, pare.** Guarde as chaves num gerenciador de senhas; elas só vão para o `.env.local` na F2b.

@@ -25,7 +25,7 @@ Modele a partir das **perguntas que o sistema precisa responder** (consultas e r
 - Índice B-tree em FKs e colunas de filtro/ordenação frequentes; **ordem das colunas** no índice composto importa (igualdade primeiro, depois intervalo/ordenação).
 - Meça com `EXPLAIN (ANALYZE)` antes de indexar; índice custa escrita e espaço.
 - Evite N+1 (carregue relações em lote); pagine por **keyset** (cursor) em listas grandes, offset só em listas pequenas.
-- Pool de conexões em serverless (string pooled do Neon).
+- Pool de conexões em serverless (string do pooler do Supabase, modo transaction, `prepare: false`).
 
 ## 4. Transações e consistência
 
@@ -55,7 +55,7 @@ Modelagem ER → álgebra relacional/SQL → normalização → índices e plano
 
 - **Multi-campanha/multi-site:** generalize o schema (`lead.campanha`, `rate_limit.campanha`) em vez de duplicar tabelas. Migração em produção **antes** do código que depende dela, rollback testado, contagem de linhas conferida antes e depois (um caso: migração aplicada com os 3 leads preservados).
 - **Inicialização lazy** de `getDb`/`getAuth`: evita falha de build em preview sem `DATABASE_URL`.
-- **Plano gratuito suspende:** Neon dorme por inatividade (1º request lento); Supabase Free pausa o projeto (cron de keep-alive).
+- **Plano gratuito suspende:** Supabase Free pausa o projeto após ~7 dias sem uso (reativar no painel ou manter uso regular).
 - **Validação em 3 camadas:** módulo de regras único → Zod no servidor → `CHECK`/constraint no banco. Cidade/UF validadas contra lista oficial (IBGE) **só no servidor**. Teste nomes com acento ("José", "Conceição").
 - **Formulário no React 19** reseta após erro do servidor e o usuário perde o que digitou: devolva os valores só ao próprio cliente, com o consentimento voltando desmarcado.
 - **Campos de dinheiro são os bugs mais perigosos:** parser estrito, teto exato, nada de truncar (um caso: R$ 10.000.000,00 truncado) nem aceitar colagem ambígua que muda o valor sem avisar. Reteste com outra pessoa em várias rodadas.

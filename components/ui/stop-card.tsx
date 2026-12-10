@@ -1,0 +1,79 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { Icon } from "./icon";
+import { StopNode } from "./stop-node";
+import { TypeChip } from "./type-chip";
+import type { StopStatus, Tipo } from "./tipos";
+
+export interface StopCardProps {
+  n: number;
+  status?: StopStatus;
+  tipo: Tipo;
+  endereco: string;
+  cidade: string;
+  cliente?: string;
+  obs?: string;
+  /** Motivo do "Não deu". */
+  motivo?: string;
+  /** O que precisa confirmar (status duvidosa). */
+  duvida?: string;
+  className?: string;
+  /** Ações no fim do cartão. */
+  children?: ReactNode;
+}
+
+/** Cartão de uma parada. Estado sempre em cor + ícone + palavra. */
+export function StopCard({
+  n,
+  status = "pendente",
+  tipo,
+  endereco,
+  cidade,
+  cliente,
+  obs,
+  motivo,
+  duvida,
+  className,
+  children,
+}: StopCardProps) {
+  let tag: ReactNode = null;
+  if (status === "feita")
+    tag = (
+      <p className="ml-tag ml-tag--feita">
+        <Icon name="check" size={20} />
+        Feito
+      </p>
+    );
+  if (status === "naodeu")
+    tag = (
+      <p className="ml-tag ml-tag--naodeu">
+        <Icon name="x" size={20} />
+        {"Não deu" + (motivo ? ` · ${motivo}` : "")}
+      </p>
+    );
+  if (status === "duvidosa")
+    tag = (
+      <p className="ml-tag ml-tag--duvidosa">
+        <Icon name="question" size={20} />
+        {"Confirmar" + (duvida ? ` · ${duvida}` : "")}
+      </p>
+    );
+
+  return (
+    <article className={cn("ml-card", `ml-card--${status}`, className)} aria-current={status === "atual" ? "step" : undefined}>
+      <StopNode n={n} status={status} />
+      <div className="ml-card__body">
+        <div className="ml-card__top">
+          <TypeChip tipo={tipo} size={status === "atual" ? "lg" : "md"} />
+          {status === "atual" ? <span className="ml-card__now">Próxima parada</span> : null}
+        </div>
+        <p className="ml-card__address">{endereco}</p>
+        <p className="ml-card__city">{cidade}</p>
+        {cliente ? <p className="ml-card__client">{cliente}</p> : null}
+        {obs ? <p className="ml-card__obs">{obs}</p> : null}
+        {tag}
+        {children}
+      </div>
+    </article>
+  );
+}

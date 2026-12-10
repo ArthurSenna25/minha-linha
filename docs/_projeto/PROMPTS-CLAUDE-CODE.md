@@ -21,7 +21,7 @@ CONTEXTO: @docs/_projeto/PROGRESS.md @docs/_projeto/DESIGN.md @docs/_projeto/PLA
 FAÇA: create-next-app (TS strict, Tailwind v4, App Router) · leia AGENTS.md e
 node_modules/next/dist/docs antes de gerar código · shadcn init (só componentes
 usados) · tokens do DESIGN.md no @theme · fonte via next/font · app/manifest.ts
-(standalone, ícones 192/512, cor do tema) · Neon + Drizzle com o schema da §6
+(standalone, ícones 192/512, cor do tema) · Supabase (Postgres, pooler) + Drizzle com o schema da §6
 (migração aplicada e rollback testado) · Better Auth usuário+senha, sem cadastro
 público; script de seed para criar conta · getDb/getAuth lazy · layout mobile com
 safe-area · tela Entrar e Início (estado vazio) conforme o design · deploy Vercel.
@@ -43,7 +43,8 @@ foto: até 3 imagens redesenhadas em canvas (sem EXIF, ≤ 1600 px) · route han
 /api/extrair: autenticado, rate limit Upstash (por usuário), limite de tamanho,
 Vercel AI SDK + Gemini Flash (camada GRATUITA, modelo com cota grátis conferido na doc; provedor isolado em lib/ia/extrair.ts) com
 generateObject e esquema Zod (tipo, cliente, logradouro, numero, bairro, cidade,
-observacao, horario) · prompt de sistema em pt-BR com exemplos de fala real ·
+observacao, horario; a cidade é essencial porque as entregas são em várias
+cidades da região — se faltar, marcar para o motorista completar) · prompt de sistema em pt-BR com exemplos de fala real ·
 áudio e imagem NÃO são salvos · erro de cota/limite → modo manual (colar/digitar) com mensagem clara · registrar a chamada no contador diário · edição/remoção/adição manual de parada · salvar
 linha em rascunho.
 TESTES: Vitest do esquema e da normalização; 3 listas de ouro (fixtures
@@ -57,28 +58,38 @@ mensagem útil e mantém o que já foi digitado; testado no celular do motorista
 ```
 FASE: F4 Geocodificação e confirmação.
 OBJETIVO: cada parada com ponto confiável no mapa; duvidosas pedem confirmação.
-FAÇA: lib/geo/geocodificar.ts no servidor (Geocoding API, region=br,
-components=country:BR, viés pelos limites da região da base) · qualidade:
-ROOFTOP/RANGE_INTERPOLATED = exata; GEOMETRIC_CENTER/APPROXIMATE ou resultado
-parcial = aproximada (amarela) · guardar place_id · mapa Google (Maps JS; conferir
-a lib React recomendada pelo Google e se o pacote existe) com pin arrastável;
-salvar como confirmada_manual · endereco_salvo: reaproveitar cliente recorrente
-antes de chamar a API · chave do navegador separada, restrita por referrer e só
-Maps JS · atribuição Google visível · erro de cota → parada fica "sem ponto" e o motorista marca no mapa ou segue pelo link do Waze por endereço · contador diário.
+REGRA MÁXIMA: sempre gratuito, sem cartão. Se algo pedir cartão/upgrade, PARE e pergunte.
+FAÇA: lib/geo/geocodificar.ts no servidor (Geoapify Geocoding API, ADR-007;
+GEOAPIFY_API_KEY; filter=countrycode:br e bias=proximity:<base> — NUNCA restringir
+por retângulo a Lins: as entregas são em várias cidades da região; a cidade vem do
+texto da parada; lang=pt; conferir parâmetros na doc atual; reaproveitar a lógica
+de spike/geoapify/geocodificar.mts) · qualidade: result_type building/amenity com
+rank.match_type full_match/match_by_building e confidence alta = exata;
+street/city/postcode ou confidence baixa = aproximada (amarela) · guardar o
+place_id do Geoapify · mapa com MapLibre GL + tiles do Geoapify
+(NEXT_PUBLIC_GEOAPIFY_BROWSER_KEY; conferir se o pacote existe e a lib React
+recomendada) com pin arrastável; salvar como confirmada_manual · endereco_salvo:
+reaproveitar cliente recorrente antes de chamar a API · atribuição "Powered by
+Geoapify" + "© OpenStreetMap" visível · contador diário de créditos no banco (corta
+antes do limite) → parada fica "sem ponto" e o motorista marca no mapa ou segue pelo
+link do Waze por endereço.
 FORA DE ESCOPO: otimização.
 PRONTO QUANDO: os 30 endereços do spike aparecem certos ou amarelos (nenhum
-errado passa verde); corrigir no mapa persiste; cota diária configurada.
+errado passa verde); corrigir no mapa persiste; contador diário funcionando.
 ```
 
 ## F5 · Otimização (1–2 sessões)
 ```
 FASE: F5 Montar a linha.
-FAÇA: lib/rota/otimizar.ts (interface do ADR-003) com implementação Routes API
-computeRoutes + optimizeWaypointOrder (origem GPS ou base; destino base) ·
-validar ≤ 25 intermediárias (acima: mensagem clara + backlog) · segunda chamada
-Essentials na ordem original para km/tempo de comparação · tela Linha montada:
-mapa numerado com a "linha", resumo e economia, fixar primeira/última,
-reordenar à mão com recálculo · Vitest com resposta da API mockada.
+FAÇA: lib/rota/otimizar.ts (interface da ADR-007: otimizar(paradas, origem,
+destino) → ordem + km + min) com implementação PRÓPRIA: 1 chamada de matriz de
+distâncias/tempos (Geoapify Route Matrix, modo drive; conferir custo em créditos
+na doc e comparar com OpenRouteService antes de escolher) → vizinho mais próximo
+→ 2-opt (origem GPS ou base; destino base; respeitar primeira/última fixadas) ·
+km/tempo da ordem original calculados com a MESMA matriz (sem 2ª chamada) · tela
+Linha montada: mapa numerado com a "linha", resumo e economia, fixar
+primeira/última, reordenar à mão com recálculo local · contador de créditos ·
+Vitest: casos pequenos com ótimo conhecido (força bruta ≤ 8 paradas) e matriz mockada.
 PRONTO QUANDO: a linha real registrada na F0 é montada em ≤ 10 s e a economia
 aparece; reordenar atualiza km/tempo.
 ```
@@ -112,7 +123,7 @@ Android e no iPhone.
 ```
 FASE: F8. Siga docs/08 (N2) e docs/09. Checar autorização por dono em TODA rota
 (git grep de route handlers e actions) · rate limit em /api/extrair, geocodificar,
-otimizar · CUSTO ZERO: conferir cotas abaixo da franquia, projeto da IA sem faturamento, simular cota estourada (modo manual funciona) · CSP Report-Only, headers ·
+otimizar · CUSTO ZERO: nenhuma conta com cartão, contador diário de créditos do Geoapify cortando antes de 3.000, projeto da IA sem faturamento, simular limite estourado (modo manual funciona) · CSP Report-Only, headers ·
 política de privacidade curta + retenção 90 dias (job de anonimização) · npm audit
 triado · Playwright webkit + chromium em 360/390/430 · teste com fonte 130% ·
 iPhone e Android reais · revisão independente (subagente) do diff de auth e APIs.
