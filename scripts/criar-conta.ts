@@ -35,6 +35,8 @@ function perguntarOculto(pergunta: string): Promise<string> {
 
 async function main() {
   const { values } = parseArgs({
+    // Aceita com ou sem o "--" do pnpm (pnpm conta:criar -- --usuario ...).
+    args: process.argv.slice(2).filter((a) => a !== "--"),
     options: { usuario: { type: "string" }, nome: { type: "string" } },
     allowPositionals: true,
   });

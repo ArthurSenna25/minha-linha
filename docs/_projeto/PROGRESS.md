@@ -25,7 +25,7 @@
 - Lição: nome de spacing no @theme vira utilitário (ex.: --spacing-btn gerava ml-btn = margem); evitar nomes que colidam com classes ml-*.
 - NÃO verificado: iPhone real, contraste medido com ferramenta, fonte do sistema em 130%.
 
-## F2b Banco + login — 10/12/2026 (branch feat/f2b-banco-login, sem push; migração NÃO aplicada no Supabase)
+## F2b Banco + login — 10/12/2026 (branch feat/f2b-banco-login, sem push; migrações aplicadas no Supabase 10/12)
 - Drizzle 0.45 + postgres.js (pooler, `prepare: false`, pool único no globalThis); getDb/getAuth lazy (build sem env).
 - 11 tabelas, RLS ligado em todas, zero policies, anon/authenticated sem privilégio (0001/0002). Migrações 0000–0002 + `drizzle/rollback/*.down.sql`, testadas: aplica, desfaz, reaplica (PGlite).
 - Parada já tem prioridade + janela de horário (motorista monta e muda a ordem). `geo_cache` (global, economiza créditos) e `uso_api` (créditos/dia/usuário) prontos para a trava da F4.
@@ -33,7 +33,8 @@
 - Telas /entrar (erro, carregando, mantém usuário) e /inicio ("Olá"); proxy.ts filtra cookie, página confere sessão no banco. Conta: `pnpm conta:criar -- --usuario x --nome "X"` (senha no terminal).
 - Verificado: lint, typecheck, 34 Vitest (inclui Better Auth real em PGlite), build, 36 e2e (login, cookie falso, senha errada, bloqueio; chromium+webkit 360/390, banco PGlite local).
 - Lição: servidor PGlite + postgres.js falha com "unnamed prepared statement" → e2e usa DB_TESTE_PGLITE=1 (1 conexão, sem fetch_types).
-- NÃO verificado: Supabase real (aguarda OK: `pnpm db:migrar`), advisors do Supabase, iPhone real, produção/Vercel, Upstash real no login, e2e no CI.
+- Supabase: `pnpm db:migrar` 0 → 11 tabelas, RLS em todas; advisors só com o aviso esperado "RLS sem policy"; anon/authenticated com 0 privilégios.
+- NÃO verificado: login real contra o Supabase (falta criar a 1ª conta), iPhone real, produção/Vercel, Upstash real no login, e2e no CI.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
