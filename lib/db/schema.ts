@@ -154,6 +154,8 @@ export const parada = pgTable(
     tipo: tipoParada().notNull(),
     textoOriginal: text("texto_original").notNull(),
     cliente: text(),
+    // Endereço como o motorista conferiu (rua, número, bairro). O formatado vem do mapa (F4).
+    endereco: text(),
     enderecoFormatado: text("endereco_formatado"),
     cidade: text(),
     placeId: text("place_id"),

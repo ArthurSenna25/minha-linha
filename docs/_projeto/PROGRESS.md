@@ -1,6 +1,6 @@
 # PROGRESS — Minha Linha (manter ≤ 40 linhas; o Claude lê só isto ao retomar)
 
-**Nível:** N2 + IA · **Fase atual:** F2b concluída no código (falta aplicar no Supabase) · **Atualizado:** 10/12/2026
+**Nível:** N2 + IA · **Fase atual:** F3 Entrada + IA (PR aberto) · **Atualizado:** 10/12/2026
 
 ## Feito
 - Planejamento: PLANO-MESTRE, PRODUCT, ADRS, UX-E-USABILIDADE, prompts.
@@ -35,6 +35,16 @@
 - Lição: servidor PGlite + postgres.js falha com "unnamed prepared statement" → e2e usa DB_TESTE_PGLITE=1 (1 conexão, sem fetch_types).
 - Supabase: `pnpm db:migrar` 0 → 11 tabelas, RLS em todas; advisors só com o aviso esperado "RLS sem policy"; anon/authenticated com 0 privilégios.
 - NÃO verificado: login real contra o Supabase (falta criar a 1ª conta), iPhone real, produção/Vercel, Upstash real no login, e2e no CI.
+
+## F3 Entrada + IA — 10/12/2026 (branch claude/project-thread-94xp60)
+- /linha/nova: falar (MediaRecorder, toque para gravar/parar, até 4 min), foto do papel (até 3, canvas ≤ 1600 px, sem EXIF), colar/digitar, ou digitar parada a parada.
+- /api/extrair: sessão → tamanho/formato → 15/h por usuário → trava diária (uso_api, 100/dia, dia do Pacífico) → Gemini por fetch (sem SDK). Áudio/foto não são salvos.
+- Modelo: gemini-3.5-flash-lite (reserva 3.1-flash-lite). Flash comum levou 17–41 s; Lite 2–6 s. Esquema com maxItems foi recusado ("too many states").
+- Acerto (pnpm ia:avaliar, listas fictícias em lib/ia/ouro): texto 100% (230/230 campos, 3 listas). Áudio TTS fictício (gravado pelo Chromium em webm, m4a, ogg): 98,2% (só "Sete"→"7"). Foto manuscrita simulada: 100% (19/19).
+- Conferência: cartões, amarelo quando falta endereço/cidade, editar em folha, tirar com Desfazer 5 s, rascunho no localStorage. Salvar cria/troca a linha de hoje (rascunho); /linha/[id] confere o dono.
+- Migração 0003: parada.endereco (endereço conferido; o formatado fica para o mapa na F4).
+- Verificado: lint, typecheck, Vitest, build, e2e (chromium+webkit 360/390; IA simulada por page.route).
+- NÃO verificado: celular real (Android/iPhone), microfone e câmera reais, áudio de pessoa de verdade com ruído, lista real do motorista-piloto, chave do Gemini na Vercel.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.

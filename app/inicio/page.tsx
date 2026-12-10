@@ -1,25 +1,53 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Button } from "@/components/ui";
 import { exigirSessao } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { linhaDeHoje } from "@/lib/linha/linha";
 import { sair } from "../entrar/acoes";
 
 export const metadata: Metadata = { title: "Início · Minha Linha" };
 
-async function Saudacao() {
+// Link com cara de botão (mesmas classes do Button), para navegar sem JS.
+const botao = (variante: "primary" | "secondary") => `ml-btn ml-btn--${variante} no-underline`;
+
+async function Painel() {
   const { user } = await exigirSessao();
   const primeiroNome = user.name.split(" ")[0];
-  return <h1 className="text-metrica">Olá, {primeiroNome}</h1>;
+  const hoje = await linhaDeHoje(getDb(), user.id);
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-metrica">Olá, {primeiroNome}</h1>
+      {hoje ? (
+        <div className="flex flex-col gap-4">
+          <p className="text-corpo">
+            Sua linha de hoje tem <strong>{hoje.total} {hoje.total === 1 ? "parada" : "paradas"}</strong>.
+          </p>
+          <Link href={`/linha/${hoje.id}`} className={botao("primary")}>
+            <span className="ml-btn__label">Ver minha linha</span>
+          </Link>
+          <Link href="/linha/nova" className={botao("secondary")}>
+            <span className="ml-btn__label">Montar outra linha</span>
+          </Link>
+        </div>
+      ) : (
+        <Link href="/linha/nova" className={botao("primary")}>
+          <span className="ml-btn__label">Montar minha linha</span>
+        </Link>
+      )}
+    </div>
+  );
 }
 
 export default function InicioPage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-between gap-8 bg-surface px-4 py-10 text-ink">
       <Suspense fallback={<p className="text-apoio text-ink-muted" role="status">Carregando…</p>}>
-        <Saudacao />
+        <Painel />
       </Suspense>
       <form action={sair}>
-        <Button type="submit" variant="secondary">
+        <Button type="submit" variant="text">
           Sair
         </Button>
       </form>
