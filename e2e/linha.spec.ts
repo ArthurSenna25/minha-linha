@@ -1,0 +1,113 @@
+import { expect, test, type Page } from "@playwright/test";
+import { E2E, usuarioLinha } from "./apoio/dados";
+
+// A leitura pela IA é simulada no navegador (page.route): o e2e nunca gasta cota
+// nem manda dado ao Google. A extração real é medida em pnpm ia:avaliar.
+const LIDAS = [
+  { tipo: "entrega", cliente: "Mercado Exemplo", endereco: "Rua Exemplo, 120, Centro", cidade: "Lins", horarioDe: "", horarioAte: "", prioridade: false, observacao: "", trecho: "entrega Mercado Exemplo" },
+  { tipo: "coleta", cliente: "Oficina Fictícia", endereco: "Avenida Modelo, 300", cidade: "Getulina", horarioDe: "", horarioAte: "14:00", prioridade: true, observacao: "3 caixas", trecho: "coleta Oficina" },
+  { tipo: "entrega", cliente: "Loja Modelo", endereco: "Rua Sete, 45", cidade: "", horarioDe: "", horarioAte: "", prioridade: false, observacao: "", trecho: "entrega loja modelo rua sete 45" },
+];
+
+const TEXTO = "entrega Mercado Exemplo rua exemplo 120 lins\ncoleta oficina ficticia getulina até 14h\nentrega loja modelo rua sete 45";
+
+async function entrar(page: Page, projeto: string) {
+  await page.goto("/entrar");
+  await page.getByLabel("Usuário").fill(usuarioLinha(projeto));
+  await page.getByLabel("Senha").fill(E2E.senha);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/inicio$/);
+}
+
+const cabe = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const foto = (page: Page, nome: string, projeto: string) =>
+  page.screenshot({ path: `test-results/telas/${nome}-${projeto}.png`, fullPage: true });
+
+test("leitura sem sessão é recusada (401) e não chega na IA", async ({ request }) => {
+  const r = await request.post("/api/extrair", { multipart: { texto: TEXTO } });
+  expect(r.status()).toBe(401);
+});
+
+test("cola a lista, confere, completa, tira e desfaz, salva e reabre", async ({ page }, info) => {
+  const proj = info.project.name;
+  await page.route("**/api/extrair", (r) => r.fulfill({ json: { paradas: LIDAS } }));
+  await entrar(page, proj);
+
+  await page.getByRole("link", { name: "Montar minha linha" }).click();
+  await expect(page.getByRole("heading", { name: "Nova linha" })).toBeVisible();
+  expect(await cabe(page)).toBe(true);
+  await foto(page, "nova-linha", proj);
+
+  await page.getByRole("button", { name: "Colar ou digitar" }).click();
+  await page.getByLabel("Lista do dia").fill(TEXTO);
+  await foto(page, "colar", proj);
+  await page.getByRole("button", { name: "Ler a lista" }).click();
+
+  await expect(page.getByRole("heading", { name: "Conferir paradas" })).toBeVisible();
+  await expect(page.getByText("3 paradas")).toBeVisible();
+  await expect(page.getByText("1 parada para completar")).toBeVisible();
+  expect(await cabe(page)).toBe(true);
+  await foto(page, "conferir", proj);
+  await page.screenshot({ path: `test-results/telas/conferir-tela-${proj}.png` });
+
+  // Completa a cidade que faltou.
+  await page.getByRole("button", { name: "Editar parada 3" }).click();
+  await expect(page.getByRole("dialog", { name: "Parada 3" })).toBeVisible();
+  // Folha fixa: foto só da tela visível, depois da animação de subida.
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `test-results/telas/editar-${proj}.png` });
+  await page.getByRole("dialog").evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.screenshot({ path: `test-results/telas/editar-fim-${proj}.png` });
+  await page.getByLabel("Cidade").fill("Penápolis");
+  await page.getByRole("button", { name: "Pronto", exact: true }).click();
+  await expect(page.getByText("para completar")).toHaveCount(0);
+
+  // Tira a parada 2 e desfaz.
+  await page.getByRole("button", { name: "Editar parada 2" }).click();
+  await page.getByRole("button", { name: "Tirar da lista" }).click();
+  await expect(page.getByText("2 paradas")).toBeVisible();
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(page.getByText("3 paradas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Salvar minha linha" }).click();
+  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}\?salva=1$/);
+  await expect(page.getByText("Linha salva.", { exact: false }).first()).toBeVisible();
+  await foto(page, "linha-salva", proj);
+
+  // Veio do banco: recarrega e confere.
+  await page.goto(page.url().replace("?salva=1", ""));
+  await expect(page.getByText("Penápolis")).toBeVisible();
+  await expect(page.getByText("Oficina Fictícia")).toBeVisible();
+  await expect(page.getByText("Prioridade · Até 14:00 · 3 caixas")).toBeVisible();
+
+  await page.goto("/inicio");
+  await expect(page.getByText("Sua linha de hoje tem 3 paradas")).toBeVisible();
+  await foto(page, "inicio-com-linha", proj);
+});
+
+test("cota acabou: mostra o motivo, mantém o texto e deixa digitar à mão", async ({ page }, info) => {
+  await page.route("**/api/extrair", (r) =>
+    r.fulfill({ status: 429, json: { erro: "A leitura automática acabou por hoje. Digite as paradas: o que você mandou continua aqui.", manual: true } }),
+  );
+  await entrar(page, info.project.name);
+  await page.goto("/linha/nova");
+  await page.getByRole("button", { name: "Colar ou digitar" }).click();
+  await page.getByLabel("Lista do dia").fill(TEXTO);
+  await page.getByRole("button", { name: "Ler a lista" }).click();
+  await expect(page.locator("main [role=alert]")).toContainText("acabou por hoje");
+  await expect(page.getByLabel("Lista do dia")).toHaveValue(TEXTO);
+  await foto(page, "erro-cota", info.project.name);
+
+  await page.getByRole("button", { name: "Voltar" }).click();
+  await page.getByRole("button", { name: "Prefiro digitar as paradas uma a uma" }).click();
+  await expect(page.getByRole("heading", { name: "Conferir paradas" })).toBeVisible();
+  await expect(page.getByText("1 parada para completar")).toBeVisible();
+});
+
+test("linha inexistente (ou de outro motorista): não encontrada", async ({ page }, info) => {
+  await entrar(page, info.project.name);
+  // Com streaming o status já saiu 200; o que vale é não mostrar nada da linha.
+  await page.goto("/linha/00000000-0000-4000-8000-000000000000");
+  await expect(page.getByRole("heading", { name: "Não encontrei essa página" })).toBeVisible();
+  await expect(page.getByText("Conferir paradas")).toHaveCount(0);
+});

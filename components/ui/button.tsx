@@ -4,7 +4,7 @@ import { Icon, type IconName } from "./icon";
 
 export interface ButtonProps {
   variant?: "primary" | "secondary" | "danger" | "text";
-  icon?: Extract<IconName, "nav" | "mic" | "check" | "x" | "entrega" | "coleta">;
+  icon?: Extract<IconName, "nav" | "mic" | "check" | "x" | "entrega" | "coleta" | "camera" | "texto" | "mais">;
   loading?: boolean;
   loadingLabel?: string;
   disabled?: boolean;

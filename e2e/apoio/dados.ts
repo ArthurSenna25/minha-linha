@@ -8,6 +8,7 @@ export const PROJETOS = ["chromium-360", "chromium-390", "webkit-360", "webkit-3
 const sufixo = (projeto: string) => projeto.replace(/[^a-z0-9]/g, "");
 export const usuarioMotorista = (projeto: string) => `motorista.${sufixo(projeto)}`;
 export const usuarioBloqueio = (projeto: string) => `bloqueio.${sufixo(projeto)}`;
+export const usuarioLinha = (projeto: string) => `linha.${sufixo(projeto)}`;
 
 export const E2E = {
   portaApp: 3100,

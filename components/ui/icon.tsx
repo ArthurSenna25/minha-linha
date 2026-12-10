@@ -11,6 +11,9 @@ const ICONES = {
     "M2 8.5a15 15 0 0 1 5-3 M22 8.5a15 15 0 0 0-8-3.4 M5 12.5a10 10 0 0 1 3.5-2 M19 12.5a10 10 0 0 0-3-2 M8.5 16a5 5 0 0 1 7 0 M12 19.5v.1 M3 3l18 18",
   mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z M5 11a7 7 0 0 0 14 0 M12 18v3",
   nav: "M4 12l16-8-6 16-2-7z",
+  camera: "M3 8h4l2-3h6l2 3h4v11H3z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+  texto: "M4 6h16 M4 10h16 M4 14h10 M4 18h7",
+  mais: "M12 5v14 M5 12h14",
 } as const;
 
 export type IconName = keyof typeof ICONES;

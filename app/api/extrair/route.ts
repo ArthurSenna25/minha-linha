@@ -1,0 +1,47 @@
+/**
+ * Lê a lista do dia (texto, áudio ou fotos) e devolve as paradas para o
+ * motorista conferir. Nada é salvo aqui: áudio e foto vivem só nesta chamada.
+ * Ordem das travas: sessão → tamanho/formato → limite por usuário → cota do dia → IA.
+ */
+import { getLimitador, getSessao } from "@/lib/auth";
+import { getDb } from "@/lib/db";
+import { reservarChamadaIa } from "@/lib/ia/cota";
+import { ErroIa, extrairParadas } from "@/lib/ia/extrair";
+import { lerPedido, MENSAGENS_IA } from "@/lib/ia/pedido";
+
+export const maxDuration = 60;
+
+const LIMITE_POR_USUARIO = { max: 15, janelaSeg: 60 * 60 } as const;
+
+const erro = (status: number, mensagem: string, manual = false) =>
+  Response.json({ erro: mensagem, manual }, { status });
+
+export async function POST(request: Request) {
+  const sessao = await getSessao();
+  if (!sessao) return erro(401, MENSAGENS_IA.sessao);
+  const usuarioId = sessao.user.id;
+
+  const tamanho = Number(request.headers.get("content-length") ?? 0);
+  if (tamanho > 4.5 * 1024 * 1024) return erro(413, MENSAGENS_IA.grande);
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return erro(400, MENSAGENS_IA.vazio);
+  }
+  const lido = await lerPedido(form);
+  if (!lido.ok) return erro(lido.status, lido.erro);
+
+  const lim = await getLimitador().consumir(`ia:${usuarioId}`, LIMITE_POR_USUARIO.max, LIMITE_POR_USUARIO.janelaSeg);
+  if (!lim.ok) return erro(429, MENSAGENS_IA.limite(Math.ceil(lim.esperarSeg / 60)), true);
+  if (!(await reservarChamadaIa(getDb(), usuarioId))) return erro(429, MENSAGENS_IA.cota, true);
+
+  try {
+    const paradas = await extrairParadas(lido.entrada);
+    return Response.json({ paradas });
+  } catch (e) {
+    if (e instanceof ErroIa && e.motivo === "cota") return erro(429, MENSAGENS_IA.cota, true);
+    console.error("[extrair] falha na IA:", e instanceof Error ? e.message : "erro");
+    return erro(502, MENSAGENS_IA.falha, true);
+  }
+}
