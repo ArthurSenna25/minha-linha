@@ -15,9 +15,12 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
+  time,
   timestamp,
   uniqueIndex,
   uuid,
@@ -129,6 +132,10 @@ export const linha = pgTable(
     minOtimizada: integer("min_otimizada"),
     criadaEm: timestamp("criada_em", { withTimezone: true }).notNull().defaultNow(),
     encerradaEm: timestamp("encerrada_em", { withTimezone: true }),
+    atualizadaEm: timestamp("atualizada_em", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (t) => [
     index("linha_usuario_data_idx").on(t.usuarioId, t.data),
@@ -157,11 +164,24 @@ export const parada = pgTable(
     ordem: integer(),
     status: statusParada().notNull().default("pendente"),
     motivoNaoDeu: text("motivo_nao_deu"),
+    // O motorista decide a ordem e muda quando quiser (o chefe pode pedir prioridade).
+    prioridade: boolean().notNull().default(false),
+    // Horário combinado (ex.: coleta só até 14h). Hora local do dia da linha (Brasília).
+    janelaInicio: time("janela_inicio"),
+    janelaFim: time("janela_fim"),
     concluidaEm: timestamp("concluida_em", { withTimezone: true }),
     criadaEm: timestamp("criada_em", { withTimezone: true }).notNull().defaultNow(),
+    atualizadaEm: timestamp("atualizada_em", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (t) => [
     index("parada_linha_ordem_idx").on(t.linhaId, t.ordem),
+    check(
+      "parada_janela",
+      sql`${t.janelaInicio} is null or ${t.janelaFim} is null or ${t.janelaFim} > ${t.janelaInicio}`,
+    ),
     check("parada_lat", sql`${t.lat} is null or ${t.lat} between -90 and 90`),
     check("parada_lng", sql`${t.lng} is null or ${t.lng} between -180 and 180`),
     check("parada_ordem", sql`${t.ordem} is null or ${t.ordem} >= 0`),
@@ -217,4 +237,63 @@ export const limiteTentativa = pgTable(
     janelaInicio: timestamp("janela_inicio", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [check("limite_tentativa_positivo", sql`${t.tentativas} >= 0`)],
+).enableRLS();
+
+// ---------- Cota e cache dos mapas (custo zero garantido) ----------
+
+/**
+ * Cache de geocodificação: o mesmo texto de endereço não gasta crédito de
+ * novo. Global (não por usuário) de propósito: quando houver mais motoristas,
+ * endereços repetidos entre eles também economizam. Ponto confirmado pelo
+ * motorista fica em endereco_salvo (por usuário).
+ */
+export const geoCache = pgTable(
+  "geo_cache",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    provedor: text().notNull(), // "geoapify" hoje; trocável (ADR-007)
+    consultaNormalizada: text("consulta_normalizada").notNull(),
+    enderecoFormatado: text("endereco_formatado"),
+    cidade: text(),
+    placeId: text("place_id"),
+    lat: doublePrecision().notNull(),
+    lng: doublePrecision().notNull(),
+    qualidadeGeo: qualidadeGeo("qualidade_geo").notNull(),
+    usos: integer().notNull().default(1),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    ultimoUsoEm: timestamp("ultimo_uso_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("geo_cache_provedor_consulta_uq").on(t.provedor, t.consultaNormalizada),
+    check("geo_cache_lat", sql`${t.lat} between -90 and 90`),
+    check("geo_cache_lng", sql`${t.lng} between -180 and 180`),
+  ],
+).enableRLS();
+
+/**
+ * Créditos gastos por dia, provedor e usuário. A trava soma o dia inteiro
+ * (todos os usuários) e corta bem antes do limite grátis; hoje 1 motorista
+ * usa a cota toda, e o limite por usuário entra quando houver mais.
+ * `dia` é o dia de Brasília; créditos com 2 casas (tile de mapa = 0,25).
+ */
+export const usoApi = pgTable(
+  "uso_api",
+  {
+    dia: date().notNull(),
+    provedor: text().notNull(),
+    usuarioId: text("usuario_id")
+      .notNull()
+      .references(() => usuario.id, { onDelete: "cascade" }),
+    creditos: numeric({ precision: 10, scale: 2 }).notNull().default("0"),
+    chamadas: integer().notNull().default(0),
+    atualizadoEm: timestamp("atualizado_em", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    primaryKey({ columns: [t.dia, t.provedor, t.usuarioId] }),
+    index("uso_api_usuario_idx").on(t.usuarioId),
+    check("uso_api_positivo", sql`${t.creditos} >= 0 and ${t.chamadas} >= 0`),
+  ],
 ).enableRLS();
