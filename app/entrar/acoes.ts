@@ -26,7 +26,7 @@ export async function entrar(_anterior: EstadoEntrar, form: FormData): Promise<E
     },
   );
   if (!r.ok) {
-    if (r.motivo === "falha") console.error("[entrar] falha inesperada ao autenticar");
+    if (r.motivo === "falha") console.error("[entrar] falha inesperada ao autenticar:", r.detalhe);
     return { erro: r.erro, usuario };
   }
   redirect("/inicio");

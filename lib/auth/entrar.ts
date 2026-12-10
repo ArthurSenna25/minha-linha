@@ -3,7 +3,9 @@ import { entrarSchema, LIMITE_LOGIN, MENSAGENS } from "./regras";
 
 export type ResultadoEntrar =
   | { ok: true }
-  | { ok: false; erro: string; motivo: "dado" | "limite" | "senha" | "falha" };
+  | { ok: false; erro: string; motivo: "dado" | "limite" | "senha" }
+  /** detalhe: nome/código do erro para o log do servidor (nunca vai para a tela). */
+  | { ok: false; erro: string; motivo: "falha"; detalhe: string };
 
 export interface DepsEntrar {
   limitador: Limitador;
@@ -40,8 +42,17 @@ export async function tentarEntrar(
     return { ok: true };
   } catch (e) {
     if (deps.ehErroDeCredencial(e)) return { ok: false, erro: MENSAGENS.naoConfere, motivo: "senha" };
-    return { ok: false, erro: MENSAGENS.falhaGeral, motivo: "falha" };
+    return { ok: false, erro: MENSAGENS.falhaGeral, motivo: "falha", detalhe: resumirErro(e) };
   }
+}
+
+/** Nome, código e causa do erro (sem URL de banco), para log do servidor. */
+export function resumirErro(e: unknown): string {
+  if (!(e instanceof Error)) return "erro desconhecido";
+  const codigo = "code" in e ? ` ${String(e.code)}` : "";
+  const msg = e.message.split("\n")[0].replace(/postgres(ql)?:\/\/\S+/g, "[url]").slice(0, 120);
+  const causa = e.cause ? ` | causa: ${resumirErro(e.cause)}` : "";
+  return `${e.name}${codigo}: ${msg}${causa}`;
 }
 
 /** IP de quem pediu: na Vercel vem no x-forwarded-for (primeiro da lista). */
