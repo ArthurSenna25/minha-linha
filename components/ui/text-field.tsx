@@ -19,6 +19,10 @@ export interface TextFieldProps {
   onVoice?: () => void;
   id?: string;
   className?: string;
+  /** Para senha: "password". */
+  type?: "text" | "password";
+  autoComplete?: string;
+  autoCapitalize?: "none" | "sentences";
 }
 
 export function idDoCampo(label: string): string {
@@ -41,6 +45,9 @@ export function TextField({
   onVoice,
   id,
   className,
+  type = "text",
+  autoComplete,
+  autoCapitalize,
 }: TextFieldProps) {
   const campoId = id ?? idDoCampo(label);
   const describedBy = error ? `${campoId}-err` : hint ? `${campoId}-hint` : undefined;
@@ -62,7 +69,7 @@ export function TextField({
         {label}
       </label>
       <div className="ml-field__row">
-        {multiline ? <textarea {...comum} rows={rows} /> : <input {...comum} />}
+        {multiline ? <textarea {...comum} rows={rows} /> : <input {...comum} type={type} autoComplete={autoComplete} autoCapitalize={autoCapitalize} spellCheck={false} />}
         {onVoice ? (
           <button type="button" className="ml-field__voice" onClick={onVoice}>
             <Icon name="mic" />

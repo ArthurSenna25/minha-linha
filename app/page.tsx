@@ -1,9 +1,6 @@
+import { redirect } from "next/navigation";
+
+// A raiz leva para o Início; quem não entrou é mandado para /entrar.
 export default function Home() {
-  return (
-    <main className="flex min-h-dvh items-center justify-center p-6">
-      <h1 className="text-center text-2xl font-semibold">
-        Minha Linha — em construção
-      </h1>
-    </main>
-  );
+  redirect("/inicio");
 }

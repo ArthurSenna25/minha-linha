@@ -1,8 +1,11 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import postgres from "postgres";
 import * as schema from "./schema";
 
 export type Db = PostgresJsDatabase<typeof schema>;
+/** Qualquer Drizzle Postgres com o nosso schema (postgres-js no app, PGlite nos testes). */
+export type BancoPg = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 let db: Db | undefined;
 
