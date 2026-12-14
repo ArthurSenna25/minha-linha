@@ -24,7 +24,12 @@ async function Painel() {
           <p className="text-corpo">
             Sua linha de hoje tem <strong>{hoje.total} {hoje.total === 1 ? "parada" : "paradas"}</strong>.
           </p>
-          <Link href={`/linha/${hoje.id}`} className={botao("primary")}>
+          {hoje.status === "em_rota" ? (
+            <Link href={`/linha/${hoje.id}/rota`} className={botao("primary")}>
+              <span className="ml-btn__label">Continuar a rota</span>
+            </Link>
+          ) : null}
+          <Link href={`/linha/${hoje.id}`} className={botao(hoje.status === "em_rota" ? "secondary" : "primary")}>
             <span className="ml-btn__label">Ver minha linha</span>
           </Link>
           <Link href="/linha/nova" className={botao("secondary")}>

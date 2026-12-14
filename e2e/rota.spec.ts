@@ -8,9 +8,10 @@ const LIDAS = [
   { tipo: "entrega", cliente: "Cliente C", endereco: "Rua C, 3", cidade: "Lins", horarioDe: "", horarioAte: "", prioridade: false, observacao: "", trecho: "c" },
 ];
 
-const foto = (page: Page, nome: string, proj: string) => page.screenshot({ path: `test-results/telas/${nome}-${proj}.png`, fullPage: true });
+const foto = (page: Page, nome: string, proj: string) => page.screenshot({ path: `test-results/telas/${nome}-${proj}.png`, fullPage: !nome.startsWith("em-rota") });
 
 test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melhor", async ({ page, context }, info) => {
+  test.setTimeout(90_000); // fluxo longo: monta a rota inteira e anda por ela
   const proj = info.project.name;
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: -21.6783, longitude: -49.7425 });
@@ -70,4 +71,57 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await expect(page.getByText(/Pronto: de|A ordem já estava boa/)).toBeVisible();
   await expect(page.locator("ol article")).toHaveCount(3);
   await foto(page, "rota-melhor-ordem", proj);
+
+  // ---- Em rota (tela C) ----
+  await page.getByRole("button", { name: "Começar a rota" }).click();
+  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}\/rota$/);
+  await expect(page.getByText("0 de 3")).toBeVisible();
+  await expect(page.getByText("Próxima parada")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Abrir no Waze/ })).toHaveAttribute("href", /^https:\/\/waze\.com\/ul\?ll=-?\d+\.\d+,-?\d+\.\d+&navigate=yes$/);
+  await foto(page, "em-rota", proj);
+  const atual = () => page.locator(".ml-card__address").first();
+  const primeiraParada = await atual().innerText();
+
+  // Feito avança e dá 8 s para desfazer; desfazer volta para a mesma parada.
+  await page.getByRole("button", { name: "Feito" }).click();
+  await expect(page.getByText("1 de 3")).toBeVisible();
+  await expect(atual()).not.toHaveText(primeiraParada);
+  await foto(page, "em-rota-feito", proj);
+  await page.getByRole("button", { name: "Desfazer" }).first().click();
+  await expect(page.getByText("0 de 3")).toBeVisible();
+  await expect(atual()).toHaveText(primeiraParada);
+
+  // Sem sinal: a marca fica guardada, a tela avança, e ao voltar o sinal vai para o banco.
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Feito" }).click({ noWaitAfter: true }) /* a ação pendente sem sinal não pode segurar o clique */;
+  await expect(page.getByText("1 de 3")).toBeVisible();
+  await expect(page.getByText(/Sem sinal/)).toBeVisible();
+  await foto(page, "em-rota-sem-sinal", proj);
+  const confirmou = page.waitForResponse((r) => r.request().method() === "POST" && /\/rota/.test(r.url()));
+  await context.setOffline(false);
+  await confirmou;
+  await expect(page.getByText(/Sem sinal/)).toHaveCount(0);
+
+  // Recarregar retoma na parada atual (vem do banco).
+  await page.reload();
+  await expect(page.getByText("1 de 3")).toBeVisible();
+
+  // "Não deu" pede o motivo.
+  // Logo depois de recarregar a tela pode ainda estar acordando: tenta de novo até a folha abrir.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Não deu" }).click();
+    await expect(page.getByRole("dialog", { name: "Por que não deu?" })).toBeVisible({ timeout: 1500 });
+  }).toPass();
+  await foto(page, "em-rota-motivo", proj);
+  await page.getByRole("button", { name: "Fechado" }).click();
+  await expect(page.getByText("2 de 3")).toBeVisible();
+
+  await page.getByRole("button", { name: "Feito" }).click();
+  await expect(page.getByRole("heading", { name: "Linha concluída" })).toBeVisible();
+  await expect(page.getByText("Fechado")).toBeVisible();
+  await foto(page, "em-rota-concluida", proj);
+
+  // O Início agora leva direto para a linha.
+  await page.goto("/inicio");
+  await expect(page.getByRole("link", { name: "Ver minha linha" })).toBeVisible();
 });
