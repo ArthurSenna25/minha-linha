@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/copiar-mapa.mjs && next dev",
+    "build": "node scripts/copiar-mapa.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
@@ -24,6 +24,7 @@
     "cn": "^0.5.2",
     "drizzle-orm": "0.45.4",
     "lucide-react": "^1.89.0",
+    "maplibre-gl": "^6.22.0",
     "next": "16.5.1",
     "postgres": "4.3.0",
     "react": "19.3.1",

@@ -21,6 +21,8 @@ export default defineConfig({
         DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${E2E.portaBanco}/postgres`,
         BETTER_AUTH_SECRET: E2E.secret,
         BETTER_AUTH_URL: E2E.baseURL,
+        // Chave falsa: nenhum teste e2e chega ao Geoapify de verdade nem gasta crédito.
+        GEOAPIFY_API_KEY: "e2e-sem-chave",
         LIMITE_NO_BANCO: "1",
         DB_TESTE_PGLITE: "1",
       },

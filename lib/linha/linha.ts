@@ -5,6 +5,7 @@
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
 import { linha, parada } from "@/lib/db/schema";
+import { consultaNormalizada } from "@/lib/geo/normalizar";
 import type { Parada } from "@/lib/ia/esquema";
 
 const HOJE_BRASILIA = sql`(now() at time zone 'America/Sao_Paulo')::date`;
@@ -44,6 +45,7 @@ export async function salvarLinha(
 ): Promise<string | null> {
   return db.transaction(async (tx) => {
     let id = dados.linhaId;
+    const pontos = new Map<string, typeof parada.$inferSelect>();
     if (id) {
       const [dono] = await tx
         .select({ id: linha.id })
@@ -51,6 +53,9 @@ export async function salvarLinha(
         .where(and(eq(linha.id, id), eq(linha.usuarioId, usuarioId), eq(linha.status, "rascunho")))
         .for("update");
       if (!dono) return null;
+      // Quem já tem ponto no mapa não perde ao editar a lista: o endereço igual leva o ponto junto.
+      const antigas = await tx.select().from(parada).where(eq(parada.linhaId, id));
+      for (const a of antigas) if (a.lat != null) pontos.set(consultaNormalizada(a.endereco ?? "", a.cidade ?? ""), a);
       await tx.delete(parada).where(eq(parada.linhaId, id));
       await tx.update(linha).set({ atualizadaEm: new Date() }).where(eq(linha.id, id));
     } else {
@@ -58,7 +63,13 @@ export async function salvarLinha(
       id = nova.id;
     }
     const linhaId = id;
-    await tx.insert(parada).values(dados.paradas.map((p, i) => paraBanco(p, linhaId, i)));
+    await tx.insert(parada).values(
+      dados.paradas.map((p, i) => {
+        const a = p.endereco ? pontos.get(consultaNormalizada(p.endereco, p.cidade)) : undefined;
+        const geo = a ? { lat: a.lat, lng: a.lng, qualidadeGeo: a.qualidadeGeo, enderecoFormatado: a.enderecoFormatado, placeId: a.placeId } : {};
+        return { ...paraBanco(p, linhaId, i), ...geo };
+      }),
+    );
     return linhaId;
   });
 }
@@ -98,4 +109,49 @@ export async function linhaDeHoje(db: BancoPg, usuarioId: string): Promise<{ id:
   if (!l) return null;
   const [c] = await db.select({ total: count() }).from(parada).where(eq(parada.linhaId, l.id));
   return { id: l.id, total: Number(c.total) };
+}
+
+export interface ParadaRota {
+  id: string;
+  ordem: number;
+  tipo: "entrega" | "coleta";
+  cliente: string;
+  endereco: string;
+  cidade: string;
+  enderecoFormatado: string;
+  lat: number | null;
+  lng: number | null;
+  qualidade: "exata" | "aproximada" | "confirmada_manual" | null;
+  janelaDe: string;
+  janelaAte: string;
+  prioridade: boolean;
+  observacao: string;
+  status: "pendente" | "feita" | "nao_deu" | "pulada";
+}
+
+/** As paradas com id, ponto no mapa e situação, na ordem da linha. Só do dono. */
+export async function lerPontos(db: BancoPg, usuarioId: string, linhaId: string): Promise<ParadaRota[] | null> {
+  const [l] = await db
+    .select({ id: linha.id })
+    .from(linha)
+    .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)));
+  if (!l) return null;
+  const rows = await db.select().from(parada).where(eq(parada.linhaId, l.id)).orderBy(asc(parada.ordem));
+  return rows.map((p) => ({
+    id: p.id,
+    ordem: p.ordem ?? 0,
+    tipo: p.tipo,
+    cliente: p.cliente ?? "",
+    endereco: p.endereco ?? "",
+    cidade: p.cidade ?? "",
+    enderecoFormatado: p.enderecoFormatado ?? "",
+    lat: p.lat,
+    lng: p.lng,
+    qualidade: p.qualidadeGeo,
+    janelaDe: hhmm(p.janelaInicio),
+    janelaAte: hhmm(p.janelaFim),
+    prioridade: p.prioridade,
+    observacao: p.observacao ?? "",
+    status: p.status,
+  }));
 }

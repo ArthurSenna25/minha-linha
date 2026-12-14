@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Spikes descartáveis e dados reais ficam fora do lint (e do git).
     "spike/**",
     "dados-reais/**",
+    // Cópia do worker do MapLibre (scripts/copiar-mapa.mjs).
+    "public/maplibre/**",
   ]),
 ]);
 

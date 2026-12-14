@@ -1,0 +1,12 @@
+.ml-mapa { position: relative; width: 100%; background: var(--surface-sunken); border-radius: var(--radius-lg); overflow: hidden; touch-action: pan-x pan-y; }
+.ml-mapa__aviso { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-5); text-align: center; font-size: 18px; color: var(--ink-muted); }
+.ml-mapa__dica { position: absolute; z-index: 2; left: var(--space-3); right: var(--space-3); top: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--ink); color: var(--surface-100); font-size: 18px; font-weight: 600; }
+.ml-pin { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 6px; border-radius: var(--radius-full); border: 3px solid var(--surface-100); background: var(--pendente); color: #fff; font: 700 18px/1 var(--font-sans); box-shadow: var(--shadow-2); cursor: pointer; }
+.ml-pin--atual { background: var(--action); color: var(--on-action); min-width: 48px; height: 48px; font-size: 22px; }
+.ml-pin--feita { background: var(--feito); color: var(--on-feito); }
+.ml-pin--naodeu { background: var(--nao-deu); color: var(--on-nao-deu); }
+.ml-pin--duvidosa { background: var(--duvidoso); color: var(--on-duvidoso); }
+.ml-pin--sel { outline: 4px solid var(--focus); outline-offset: 2px; }
+.ml-pin--base { background: var(--ink); color: var(--surface-100); font-size: 14px; }
+.ml-pin:focus-visible { outline: 4px solid var(--focus); outline-offset: 2px; }
+.maplibregl-ctrl-attrib { font-size: 12px !important; }
