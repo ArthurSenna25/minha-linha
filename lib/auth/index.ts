@@ -25,7 +25,9 @@ export function getLimitador(): Limitador {
 }
 
 export async function getSessao() {
-  return getAuth().api.getSession({ headers: await headers() });
+  // headers() antes do getAuth(): no prerender do build a página para aqui, sem precisar de segredo nem banco.
+  const h = await headers();
+  return getAuth().api.getSession({ headers: h });
 }
 
 /** Para páginas protegidas: sem sessão válida no banco, vai para /entrar. */

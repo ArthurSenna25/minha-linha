@@ -1,0 +1,1 @@
+ALTER TABLE "parada" ADD COLUMN "endereco" text;

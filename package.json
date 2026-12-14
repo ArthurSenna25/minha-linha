@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "db:gerar": "drizzle-kit generate",
     "db:migrar": "tsx --env-file=.env.local scripts/migrar.ts",
-    "conta:criar": "tsx --env-file=.env.local scripts/criar-conta.ts"
+    "conta:criar": "tsx --env-file=.env.local scripts/criar-conta.ts",
+    "ia:avaliar": "tsx --conditions=react-server --env-file=.env.local scripts/avaliar-ia.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

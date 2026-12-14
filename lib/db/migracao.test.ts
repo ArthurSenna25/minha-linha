@@ -44,6 +44,7 @@ describe("migração do banco (Postgres local, PGlite)", () => {
     const policies = await pg.query(`select 1 from pg_policies where schemaname = 'public'`);
     expect(policies.rows).toHaveLength(0);
 
+    await desfazer(pg, "0003_endereco_da_parada.down.sql");
     await desfazer(pg, "0002_horario_prioridade_cota.down.sql");
     await desfazer(pg, "0001_sem_acesso_publico.down.sql");
     await desfazer(pg, "0000_inicial.down.sql");
