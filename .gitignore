@@ -53,3 +53,4 @@ spike/
 # testes
 test-results/
 playwright-report/
+public/maplibre/

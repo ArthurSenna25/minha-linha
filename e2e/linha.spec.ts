@@ -31,6 +31,8 @@ test("leitura sem sessão é recusada (401) e não chega na IA", async ({ reques
 test("cola a lista, confere, completa, tira e desfaz, salva e reabre", async ({ page }, info) => {
   const proj = info.project.name;
   await page.route("**/api/extrair", (r) => r.fulfill({ json: { paradas: LIDAS } }));
+  await page.route("**/api/geocodificar", (r) => r.fulfill({ json: { achadas: 0, naoAchadas: 3, semCota: false } }));
+  await page.route("**/api/tiles/**", (r) => r.fulfill({ status: 204 }));
   await entrar(page, proj);
 
   await page.getByRole("link", { name: "Montar minha linha" }).click();

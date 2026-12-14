@@ -1,6 +1,6 @@
 # PROGRESS — Minha Linha (manter ≤ 40 linhas; o Claude lê só isto ao retomar)
 
-**Nível:** N2 + IA · **Fase atual:** F3 Entrada + IA (PR aberto) · **Atualizado:** 10/12/2026
+**Nível:** N2 + IA · **Fase atual:** F4 Mapa (PR aberto) · **Atualizado:** 14/12/2026
 
 ## Feito
 - Planejamento: PLANO-MESTRE, PRODUCT, ADRS, UX-E-USABILIDADE, prompts.
@@ -45,6 +45,17 @@
 - Migração 0003: parada.endereco (endereço conferido; o formatado fica para o mapa na F4).
 - Verificado: lint, typecheck, Vitest, build, e2e (chromium+webkit 360/390; IA simulada por page.route).
 - NÃO verificado: celular real (Android/iPhone), microfone e câmera reais, áudio de pessoa de verdade com ruído, lista real do motorista-piloto, chave do Gemini na Vercel.
+
+## F4 Endereços + mapa — 14/12/2026 (branch feat/f4-geo-mapa)
+- F3 mergeada (PR 2) e no ar em minha-linha.vercel.app (chave do Gemini já na Vercel). O CI estava vermelho: o prerender de /entrar pedia segredo; corrigido (headers() antes de getAuth()).
+- /api/geocodificar: dono → agenda do motorista (endereco_salvo) → cache global (geo_cache) → Geoapify (1 crédito, viés por Lins/base, só Brasil). Só rua com número = exata; só rua = aproximada; só cidade/bairro = NÃO vira ponto (nunca pino no centro): motorista marca à mão.
+- Trava de cota: reservarCreditos() no uso_api (dia UTC), teto 2.000/dia (GEO_LIMITE_DIA, máx. 2.900); tiles só até 1.500. Estourou: mapa em branco, lista e "Marcar no mapa" seguem.
+- Tiles pelo nosso servidor (/api/tiles/z/x/y, exige sessão, 0,25 crédito, cache de 7 dias no aparelho): a chave do Geoapify nunca vai ao navegador, então NEXT_PUBLIC_GEOAPIFY_BROWSER_KEY não é usada.
+- MapLibre 6 (1 dependência nova): o worker precisa de URL própria; scripts/copiar-mapa.mjs copia 2 arquivos para public/maplibre/ (ignorado no git) em dev e build.
+- /linha/[id] agora é a tela da rota (mapa + cartões; "O ponto está certo", "Marcar/Mudar o ponto"); edição de paradas foi para /linha/[id]/editar. Editar a lista mantém o ponto das paradas com o mesmo endereço.
+- /ajustes: app de navegação (Waze/Google Maps) e base (endereço ou "usar onde estou").
+- Verificado: lint, tipos, 73 Vitest (PGlite), build, 64 e2e (chromium+webkit 360/390, Geoapify simulado), screenshot webkit 360; Geoapify real (script): tile 200, rua com número exata, "Avenida Nova York 100, Lins" não achou (OSM fraco em número).
+- NÃO verificado: login real na produção, mapa com tiles reais no navegador (e2e usa tile vazio), iPhone/Android reais, GPS.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.

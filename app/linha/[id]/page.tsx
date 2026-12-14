@@ -5,8 +5,9 @@ import { Suspense } from "react";
 import { Icon } from "@/components/ui";
 import { exigirSessao } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { lerLinha } from "@/lib/linha/linha";
-import { Conferencia } from "../conferencia";
+import { lerAjustes } from "@/lib/geo/geocodificar";
+import { lerPontos } from "@/lib/linha/linha";
+import { RotaDoDia } from "./rota-do-dia";
 
 export const metadata: Metadata = { title: "Minha linha · Minha Linha" };
 
@@ -17,9 +18,11 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
   const { id } = await params;
   const { salva } = await searchParams;
   if (!UUID.test(id)) notFound();
+  const db = getDb();
   // Confere o dono: linha de outro motorista dá "não encontrada".
-  const l = await lerLinha(getDb(), user.id, id);
-  if (!l) notFound();
+  const paradas = await lerPontos(db, user.id, id);
+  if (!paradas) notFound();
+  const ajustes = await lerAjustes(db, user.id);
   return (
     <>
       {salva ? (
@@ -28,7 +31,7 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
           Linha salva. Pode mudar o que quiser e salvar de novo.
         </p>
       ) : null}
-      <Conferencia linhaId={l.id} inicial={l.paradas} chaveLocal={`ml:rascunho:${l.id}`} />
+      <RotaDoDia linhaId={id} paradas={paradas} base={ajustes.base} />
     </>
   );
 }

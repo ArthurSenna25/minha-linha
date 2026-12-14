@@ -46,11 +46,16 @@ export default function InicioPage() {
       <Suspense fallback={<p className="text-apoio text-ink-muted" role="status">Carregando…</p>}>
         <Painel />
       </Suspense>
-      <form action={sair}>
-        <Button type="submit" variant="text">
-          Sair
-        </Button>
-      </form>
+      <div className="flex flex-col gap-2">
+        <Link href="/ajustes" className="inline-flex min-h-12 items-center text-corpo font-semibold underline underline-offset-4">
+          Ajustes (base e navegação)
+        </Link>
+        <form action={sair}>
+          <Button type="submit" variant="text">
+            Sair
+          </Button>
+        </form>
+      </div>
     </main>
   );
 }

@@ -89,8 +89,7 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
     }
     localStorage.removeItem(chaveLocal);
     setMexeu(false);
-    if (!linhaId) router.replace(`/linha/${r.linhaId}?salva=1`);
-    else setAviso({ tom: "ok", texto: "Linha salva." });
+    router.replace(`/linha/${r.linhaId}?salva=1`);
   }
 
   const coletas = itens.filter((p) => p.tipo === "coleta").length;
