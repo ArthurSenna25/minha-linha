@@ -1,6 +1,6 @@
 # PROGRESS — Minha Linha (manter ≤ 40 linhas; o Claude lê só isto ao retomar)
 
-**Nível:** N2 + IA · **Fase atual:** F4 Mapa (PR aberto) · **Atualizado:** 14/12/2026
+**Nível:** N2 + IA · **Fase atual:** F5 Rota do dia (PR aberto) · **Atualizado:** 14/12/2026
 
 ## Feito
 - Planejamento: PLANO-MESTRE, PRODUCT, ADRS, UX-E-USABILIDADE, prompts.
@@ -56,6 +56,13 @@
 - /ajustes: app de navegação (Waze/Google Maps) e base (endereço ou "usar onde estou").
 - Verificado: lint, tipos, 73 Vitest (PGlite), build, 64 e2e (chromium+webkit 360/390, Geoapify simulado), screenshot webkit 360; Geoapify real (script): tile 200, rua com número exata, "Avenida Nova York 100, Lins" não achou (OSM fraco em número).
 - NÃO verificado: login real na produção, mapa com tiles reais no navegador (e2e usa tile vazio), iPhone/Android reais, GPS.
+
+## F5 Rota do dia — 14/12/2026 (branch feat/f5-rota-horarios)
+- lib/rota: `otimizar()` (prioritárias primeiro, vizinho mais próximo + 2-opt, atraso de janela custa 15× o tempo de viagem) e `planejar()` (previsão de horário/km de QUALQUER ordem). Funções puras, 12 testes. A IA não participa.
+- Tempo/distância são ESTIMADOS (linha reta × 1,35, 40 km/h, 5 min por parada) e a tela diz "aproximado". Decisão: não gastar crédito do Geoapify para ordenar (reotimizar fica de graça); rota real de estrada com Geoapify Routing fica no Backlog (ADR-007 previa matriz).
+- /linha/[id]: "Saio às" (guardado no aparelho), previsão (km, volta às, atrasadas), "Melhor ordem" (grava; feitas ficam na frente, sem ponto vão ao fim, guarda km antes/depois em linha.km_*), Subir/Descer com gravação, "Chega ~HH:MM" por parada e aviso quando passa do limite.
+- Verificado: lint, tipos, 87 Vitest, e2e (chromium+webkit 360/390); screenshot conferido.
+- NÃO verificado: ordem/horários com a lista real do motorista-piloto (premissas de velocidade e 5 min/parada), iPhone/Android reais.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
