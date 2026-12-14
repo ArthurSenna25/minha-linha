@@ -8,7 +8,7 @@ import { Mapa, type Pino } from "@/components/mapa/mapa";
 import type { ParadaRota } from "@/lib/linha/linha";
 import { minutosDoRelogio, planejar, relogio, type Previsao } from "@/lib/rota/otimizar";
 import { paraPlano } from "@/lib/rota/plano";
-import { otimizarAcao, reordenarAcao } from "./acoes";
+import { iniciarRotaAcao, otimizarAcao, reordenarAcao } from "./acoes";
 
 const SAIDA_PADRAO = "08:00";
 const CHAVE_SAIDA = "ml:saida";
@@ -17,6 +17,7 @@ interface Props {
   linhaId: string;
   paradas: ParadaRota[];
   base: { lat: number; lng: number } | null;
+  status: "rascunho" | "montada" | "em_rota" | "encerrada";
 }
 
 function resumo(p: ParadaRota): string {
@@ -40,7 +41,7 @@ const post = (url: string, corpo: unknown) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
 
 /** A linha do dia: mapa no alto, paradas embaixo; o motorista confirma ou move o ponto de cada uma. */
-export function RotaDoDia({ linhaId, paradas: doServidor, base }: Props) {
+export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props) {
   const router = useRouter();
   // A ordem mudada na tela vale só para os dados do servidor em que foi feita; quando chegam novos, vale o banco.
   const [local, setOrdemLocal] = useState<{ de: ParadaRota[]; ids: string[] } | null>(null);
@@ -53,6 +54,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base }: Props) {
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const saida = escolhida ?? (guardada && minutosDoRelogio(guardada) != null ? guardada : SAIDA_PADRAO);
   const [otimizando, setOtimizando] = useState(false);
+  const [iniciando, setIniciando] = useState(false);
 
   // Ordem na tela: a que o motorista acabou de mudar (até o servidor confirmar) ou a do banco.
   const paradas = useMemo(() => {
@@ -132,6 +134,16 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base }: Props) {
     } else router.refresh();
   }
 
+  async function comecar() {
+    setIniciando(true);
+    const r = await iniciarRotaAcao(linhaId).catch(() => ({ ok: false }));
+    if (!r.ok) {
+      setIniciando(false);
+      return setAviso("Não consegui começar agora. Tente de novo.");
+    }
+    router.push(`/linha/${linhaId}/rota`);
+  }
+
   async function melhorOrdem() {
     setOtimizando(true);
     setAviso(null);
@@ -192,13 +204,17 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base }: Props) {
           </p>
         ) : null}
         {base ? (
-          <Button variant="primary" loading={otimizando} loadingLabel="Pensando na ordem…" onClick={() => void melhorOrdem()} disabled={plano.previsoes.length < 2}>
+          <Button variant="secondary" loading={otimizando} loadingLabel="Pensando na ordem…" onClick={() => void melhorOrdem()} disabled={plano.previsoes.length < 2}>
             Melhor ordem
           </Button>
         ) : (
           <p className="text-apoio">Para sugerir a ordem, diga de onde você sai em Ajustes.</p>
         )}
       </section>
+
+      <Button variant="primary" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
+        {status === "em_rota" ? "Continuar a rota" : status === "encerrada" ? "Ver a rota" : "Começar a rota"}
+      </Button>
 
       <div ref={mapaRef}>
       <Mapa
@@ -250,9 +266,11 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base }: Props) {
         })}
       </ol>
 
-      <Link href={`/linha/${linhaId}/editar`} className="ml-btn ml-btn--secondary no-underline">
-        <span className="ml-btn__label">Mudar as paradas</span>
-      </Link>
+      {status === "rascunho" ? (
+        <Link href={`/linha/${linhaId}/editar`} className="ml-btn ml-btn--secondary no-underline">
+          <span className="ml-btn__label">Mudar as paradas</span>
+        </Link>
+      ) : null}
     </div>
   );
 }

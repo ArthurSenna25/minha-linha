@@ -99,16 +99,19 @@ export async function lerLinha(db: BancoPg, usuarioId: string, linhaId: string):
 }
 
 /** A linha mais recente de hoje (Brasília), com o total de paradas. */
-export async function linhaDeHoje(db: BancoPg, usuarioId: string): Promise<{ id: string; total: number } | null> {
+export async function linhaDeHoje(
+  db: BancoPg,
+  usuarioId: string,
+): Promise<{ id: string; total: number; status: "rascunho" | "montada" | "em_rota" | "encerrada" } | null> {
   const [l] = await db
-    .select({ id: linha.id })
+    .select({ id: linha.id, status: linha.status })
     .from(linha)
     .where(and(eq(linha.usuarioId, usuarioId), eq(linha.data, HOJE_BRASILIA)))
     .orderBy(desc(linha.criadaEm))
     .limit(1);
   if (!l) return null;
   const [c] = await db.select({ total: count() }).from(parada).where(eq(parada.linhaId, l.id));
-  return { id: l.id, total: Number(c.total) };
+  return { id: l.id, total: Number(c.total), status: l.status };
 }
 
 export interface ParadaRota {
@@ -127,6 +130,7 @@ export interface ParadaRota {
   prioridade: boolean;
   observacao: string;
   status: "pendente" | "feita" | "nao_deu" | "pulada";
+  motivoNaoDeu?: string;
 }
 
 /** As paradas com id, ponto no mapa e situação, na ordem da linha. Só do dono. */
@@ -153,5 +157,6 @@ export async function lerPontos(db: BancoPg, usuarioId: string, linhaId: string)
     prioridade: p.prioridade,
     observacao: p.observacao ?? "",
     status: p.status,
+    motivoNaoDeu: p.motivoNaoDeu ?? undefined,
   }));
 }

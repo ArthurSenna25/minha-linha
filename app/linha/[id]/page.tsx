@@ -7,6 +7,7 @@ import { exigirSessao } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { lerAjustes } from "@/lib/geo/geocodificar";
 import { lerPontos } from "@/lib/linha/linha";
+import { statusDaLinha } from "@/lib/rota/andamento";
 import { RotaDoDia } from "./rota-do-dia";
 
 export const metadata: Metadata = { title: "Minha linha · Minha Linha" };
@@ -23,6 +24,7 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
   const paradas = await lerPontos(db, user.id, id);
   if (!paradas) notFound();
   const ajustes = await lerAjustes(db, user.id);
+  const status = (await statusDaLinha(db, user.id, id)) ?? "rascunho";
   return (
     <>
       {salva ? (
@@ -31,7 +33,7 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
           Linha salva. Pode mudar o que quiser e salvar de novo.
         </p>
       ) : null}
-      <RotaDoDia linhaId={id} paradas={paradas} base={ajustes.base} />
+      <RotaDoDia linhaId={id} paradas={paradas} base={ajustes.base} status={status} />
     </>
   );
 }

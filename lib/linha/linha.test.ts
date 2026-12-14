@@ -38,7 +38,7 @@ describe("salvar e ler a linha", () => {
     expect(l?.paradas[0]).toEqual(paradas[0]);
     // Parada digitada à mão ganha um texto original montado (coluna obrigatória).
     expect(l?.paradas[1]).toEqual({ ...paradas[1], trecho: "Avenida Exemplo, 2 · Promissão" });
-    expect(await linhaDeHoje(db, "u1")).toEqual({ id, total: 2 });
+    expect(await linhaDeHoje(db, "u1")).toEqual({ id, total: 2, status: "rascunho" });
   });
 
   it("salvar de novo troca as paradas; outro motorista não lê nem muda", async () => {

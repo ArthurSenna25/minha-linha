@@ -1,6 +1,6 @@
 # PROGRESS — Minha Linha (manter ≤ 40 linhas; o Claude lê só isto ao retomar)
 
-**Nível:** N2 + IA · **Fase atual:** F5 Rota do dia (PR aberto) · **Atualizado:** 14/12/2026
+**Nível:** N2 + IA · **Fase atual:** F6 Modo Em rota (PR aberto) · **Atualizado:** 14/12/2026
 
 ## Feito
 - Planejamento: PLANO-MESTRE, PRODUCT, ADRS, UX-E-USABILIDADE, prompts.
@@ -63,6 +63,14 @@
 - /linha/[id]: "Saio às" (guardado no aparelho), previsão (km, volta às, atrasadas), "Melhor ordem" (grava; feitas ficam na frente, sem ponto vão ao fim, guarda km antes/depois em linha.km_*), Subir/Descer com gravação, "Chega ~HH:MM" por parada e aviso quando passa do limite.
 - Verificado: lint, tipos, 87 Vitest, e2e (chromium+webkit 360/390); screenshot conferido.
 - NÃO verificado: ordem/horários com a lista real do motorista-piloto (premissas de velocidade e 5 min/parada), iPhone/Android reais.
+
+## F6 Modo Em rota (tela C) — 14/12/2026 (branch feat/f6-em-rota)
+- /linha/[id]/rota: progresso "7 de 20 · coletas faltando", mapa com a parada atual destacada e trajeto do que falta, cartão da parada com "Chega ~HH:MM", "Depois" (3 próximas) e barra fixa embaixo: **Abrir no Waze / Google Maps** (conforme /ajustes; usa o ponto, ou o endereço escrito se não houver ponto), **Feito**, **Não deu** (folha com motivo), desfazer por 8 s.
+- "Deixar para depois" (manda a parada ao fim) e "Refazer a ordem daqui" (GPS do celular; sem GPS usa a última parada feita) a qualquer momento; feitas ficam na frente.
+- Estado salvo a cada toque: marca vai ao banco (parada.status + evento) e fica numa fila no aparelho (localStorage) até o servidor confirmar; sem sinal a tela avança e envia quando voltar. Sempre retoma na 1ª parada pendente; sem pendente = "Linha concluída". Linha vira em_rota ao começar e encerrada ao acabar (desfazer reabre).
+- /linha/[id]: "Começar/Continuar a rota" (único botão principal); "Melhor ordem" virou secundário; "Mudar as paradas" só em rascunho. /inicio mostra "Continuar a rota".
+- Verificado: lint, tipos, 92 Vitest, e2e chromium+webkit 360/390 (rota inteira: marcar, previsão, ordem, começar, feito, desfazer, sem sinal, recarregar, não deu, concluída); screenshot conferido.
+- NÃO verificado: Waze/Maps abrindo de verdade no celular, GPS real, PWA instalado (sem sinal real/Service Worker: a fila só cobre marcas, a página não abre sem rede), mapa com tiles reais, lista real do piloto.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.

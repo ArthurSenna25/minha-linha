@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { getSessao } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { iniciarRota, marcarParada } from "@/lib/rota/andamento";
 import { otimizarLinha, reordenarParadas, type ResumoOtimizacao } from "@/lib/rota/db";
 
 const idsSchema = z.object({ linhaId: z.uuid(), ids: z.array(z.uuid()).min(1).max(200) });
@@ -34,5 +35,33 @@ export async function otimizarAcao(dados: unknown): Promise<ResultadoOtimizar> {
   } catch (e) {
     console.error("[otimizar] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false, erro: "Não consegui reordenar agora. A ordem atual continua." };
+  }
+}
+
+const marcaSchema = z.object({
+  linhaId: z.uuid(),
+  paradaId: z.uuid(),
+  situacao: z.enum(["feita", "nao_deu", "pendente"]),
+  motivo: z.string().trim().max(60).optional(),
+});
+
+/** Começar a rota: a linha passa a "em rota" e o app sempre volta para ela. */
+export async function iniciarRotaAcao(linhaId: unknown): Promise<{ ok: boolean }> {
+  const sessao = await getSessao();
+  const id = z.uuid().safeParse(linhaId);
+  if (!sessao || !id.success) return { ok: false };
+  return { ok: await iniciarRota(getDb(), sessao.user.id, id.data) };
+}
+
+/** Feito, "Não deu" (com motivo) ou desfazer. Grava na hora e vira evento. */
+export async function marcarAcao(dados: unknown): Promise<{ ok: boolean }> {
+  const sessao = await getSessao();
+  const v = marcaSchema.safeParse(dados);
+  if (!sessao || !v.success) return { ok: false };
+  try {
+    return { ok: await marcarParada(getDb(), sessao.user.id, v.data) };
+  } catch (e) {
+    console.error("[marcar] falha:", e instanceof Error ? e.message : "erro");
+    return { ok: false };
   }
 }
