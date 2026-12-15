@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default function DesignPage() {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (process.env.VERCEL_ENV === "production") notFound();
   return (
     <main className="flex flex-col">
       <header className="px-4 py-6">
