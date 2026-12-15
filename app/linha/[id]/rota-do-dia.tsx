@@ -12,6 +12,7 @@ import { minutosDoRelogio, planejar, relogio, type Previsao } from "@/lib/rota/o
 import { paraPlano } from "@/lib/rota/plano";
 import type { Perna } from "@/lib/geo/estrada";
 import { calcularRotaAcao, editarParadaAcao, estradaAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
+import { useAoVoltar } from "./ao-voltar";
 import { useArrastar } from "./arrastar";
 import { Saida } from "./saida";
 
@@ -39,6 +40,8 @@ function resumo(p: ParadaRota): string {
 }
 
 function situacao(p: ParadaRota): { status: StopStatus; duvida?: string } {
+  if (p.status === "feita") return { status: "feita" };
+  if (p.status === "nao_deu") return { status: "naodeu" };
   if (p.lat == null) return { status: "duvidosa", duvida: "sem ponto no mapa" };
   if (p.qualidade === "aproximada") return { status: "duvidosa", duvida: "ponto aproximado" };
   return { status: "pendente" };
@@ -63,6 +66,10 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
   const saida = escolhida ?? (guardada && minutosDoRelogio(guardada) != null ? guardada : SAIDA_PADRAO);
   const [calculando, setCalculando] = useState(false);
   const [iniciando, setIniciando] = useState(false);
+  useAoVoltar(() => {
+    setIniciando(false);
+    setCalculando(false);
+  });
 
   // Ordem na tela: a que o motorista acabou de mudar (até o servidor confirmar) ou a do banco.
   const paradas = useMemo(() => {
@@ -104,6 +111,8 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
   }, [marcando]);
 
   const semPonto = paradas.filter((p) => p.lat == null && p.endereco);
+  const feitas = paradas.filter((p) => p.status === "feita").length;
+  const naoFeitas = paradas.filter((p) => p.status === "nao_deu").length;
   const noMapa = paradas.length - paradas.filter((p) => p.lat == null).length;
 
   // Ao abrir: acha sozinho os endereços que ainda não têm ponto (uma vez por abertura).
@@ -131,7 +140,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
       paradas.flatMap((p, i) =>
         p.lat == null || p.lng == null
           ? []
-          : [{ id: p.id, rotulo: String(i + 1), nome: `Parada ${i + 1}: ${p.endereco}`, lat: p.lat, lng: p.lng, estado: p.qualidade === "aproximada" ? ("duvidosa" as const) : ("pendente" as const) }],
+          : [{ id: p.id, rotulo: String(i + 1), nome: `Parada ${i + 1}: ${p.endereco}`, lat: p.lat, lng: p.lng, estado: p.status === "feita" ? ("feita" as const) : p.status === "nao_deu" ? ("naodeu" as const) : p.qualidade === "aproximada" ? ("duvidosa" as const) : ("pendente" as const) }],
       ),
     [paradas],
   );
@@ -250,6 +259,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
         <h1 className="text-metrica">Minha linha</h1>
         <p className="text-corpo" aria-live="polite">
           <strong>{paradas.length} {paradas.length === 1 ? "parada" : "paradas"}</strong> · {noMapa} no mapa
+          {feitas + naoFeitas > 0 ? <> · {feitas} {feitas === 1 ? "feita" : "feitas"} · {naoFeitas} {naoFeitas === 1 ? "não feita" : "não feitas"}</> : null}
         </p>
         {achando ? (
           <p role="status" className="text-apoio text-ink-muted">
@@ -347,13 +357,14 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
                 n={i + 1}
                 status={s.status}
                 duvida={s.duvida}
+                motivo={p.motivoNaoDeu}
                 tipo={p.tipo}
                 endereco={p.endereco || p.cliente || "Sem endereço"}
                 cidade={p.cidade}
                 cliente={p.endereco ? p.cliente : undefined}
                 obs={resumo(p) || undefined}
               >
-                {previsao.get(p.id) ? <Chegada p={previsao.get(p.id)!} janelaAte={p.janelaAte} /> : null}
+                {movel && previsao.get(p.id) ? <Chegada p={previsao.get(p.id)!} janelaAte={p.janelaAte} /> : null}
                 <div className="flex gap-2">
                   {movel ? (
                     <button

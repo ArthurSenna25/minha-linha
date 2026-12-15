@@ -96,6 +96,13 @@
 - Segurança/LGPD/infra deste bloco: nova action só aceita parada do próprio usuário (join com linha.usuarioId, FOR UPDATE), campos com limite de tamanho (zod), sem SQL por texto; nada novo guardado (nenhum áudio/foto/dado extra); coordenada de endereço editado não sobrevive à mudança; chamadas ao Geoapify seguem na trava diária e com espera de 1,8 s (evita rajada ao arrastar); nenhuma consulta nova pesada.
 - e2e: arrastar (mouse + setas), tela cheia e editar parada em chromium/webkit 360 e 390. O trecho "sem sinal" do e2e de rota oscila quando os 4 navegadores rodam juntos (já oscilava antes deste PR; sem CI de e2e). Revisar junto com o PR 3 (mexe em em-rota).
 
+## Feedback do motorista (15/12/2026) — PR 3: Feita / Não feita / Deixar para depois / Exibir rota
+- Botões e etiquetas agora dizem "Feita" e "Não feita" (motivos: Cliente ausente, Fechado, Endereço errado, Recusou, Sem tempo, Outro motivo). "Deixar para depois" manda a parada para o fim e avisa. "Exibir rota" (no alto da tela Em rota e na tela de linha concluída) abre a lista editável a qualquer hora; a lista mostra feitas/não feitas (com o motivo) e só as pendentes têm "Mover".
+- **Bug real achado pelo e2e:** o Next 16 guarda as telas já visitadas e as mostra de novo com o estado antigo (botão preso em "Abrindo…", paradas sem as marcas novas). `useAoVoltar` busca os dados de novo ao reaparecer e solta os botões.
+- **Risco conhecido (backlog):** se o sinal cai no meio de uma atualização da tela, o Next recarrega a página e, sem service worker, o navegador mostra "sem internet". As marcas ficam salvas no celular e o envio espera o "online" (agora nem tenta enviar sem sinal). Corrigir de vez = service worker com a casca do app (PWA offline), a fazer.
+- Segurança/infra: nenhuma action nova; só textos, ordem de telas e atualização de dados; sem consulta nova pesada.
+- e2e (4 navegadores juntos) passou; as oscilações antigas do "sem sinal" eram duas: clique no mesmo instante do corte de sinal e atualização do Next ainda em curso; o teste agora espera.
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

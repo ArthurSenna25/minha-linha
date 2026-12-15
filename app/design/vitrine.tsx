@@ -12,7 +12,7 @@ import {
   TypeChip,
 } from "@/components/ui";
 
-const MOTIVOS = ["Fechado", "Ninguém atendeu", "Endereço errado", "Recusou", "Outro motivo"];
+const MOTIVOS = ["Cliente ausente", "Fechado", "Endereço errado", "Recusou", "Sem tempo", "Outro motivo"];
 
 const PARADAS = [
   { n: 1, status: "feita" as const, label: "Exemplo · Rua A, 10" },
@@ -83,10 +83,10 @@ export function Vitrine({ tema }: { tema: string }) {
             setTimeout(() => setCarregando(false), 1500);
           }}
         >
-          Feito
+          Feita
         </Button>
         <Button variant="secondary" icon="x" onClick={() => setAberta(true)}>
-          Não deu
+          Não feita
         </Button>
         <Button variant="danger">Apagar linha</Button>
         <Button variant="secondary" disabled>
@@ -97,7 +97,7 @@ export function Vitrine({ tema }: { tema: string }) {
         </div>
       </Bloco>
 
-      <BottomSheet open={aberta} title="Por que não deu?" onClose={() => setAberta(false)}>
+      <BottomSheet open={aberta} title="Por que não foi feita?" onClose={() => setAberta(false)}>
         {MOTIVOS.map((m) => (
           <Button key={m} variant="secondary" onClick={() => setAberta(false)}>
             {m}

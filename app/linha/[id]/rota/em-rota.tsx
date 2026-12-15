@@ -11,8 +11,9 @@ import { linkNavegacao, NOME_APP, type AppNavegacao } from "@/lib/rota/navegar";
 import { planejar, relogio } from "@/lib/rota/otimizar";
 import { paraPlano } from "@/lib/rota/plano";
 import { marcarAcao, otimizarAcao, reordenarAcao } from "../acoes";
+import { useAoVoltar } from "../ao-voltar";
 
-const MOTIVOS = ["Fechado", "Ninguém atendeu", "Endereço errado", "Recusou", "Outro motivo"];
+const MOTIVOS = ["Cliente ausente", "Fechado", "Endereço errado", "Recusou", "Sem tempo", "Outro motivo"];
 const DESFAZER_MS = 8000;
 
 interface Props {
@@ -50,6 +51,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
     () => true,
   );
 
+  useAoVoltar();
   const [motivosAbertos, setMotivosAbertos] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [desfazer, setDesfazer] = useState<{ paradaId: string; texto: string } | null>(null);
@@ -59,7 +61,8 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
 
   // Manda as marcas guardadas, na ordem; para na primeira falha (continua na fila).
   const enviar = useCallback(async () => {
-    if (enviando.current) return;
+    // Sem sinal não adianta tentar: o pedido falha e o Next ainda recarrega a página. A fila espera o "online".
+    if (enviando.current || !navigator.onLine) return;
     enviando.current = true;
     let mandou = false;
     for (let guarda = 0; guarda < 200; guarda++) {
@@ -95,7 +98,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
     setMotivosAbertos(false);
     setAviso(null);
     juntarMarca(linhaId, { paradaId: p.id, situacao, ...(motivo ? { motivo } : {}) });
-    setDesfazer({ paradaId: p.id, texto: situacao === "feita" ? `Parada ${numero(p)} marcada como feita.` : `Parada ${numero(p)}: não deu (${motivo ?? "sem motivo"}).` });
+    setDesfazer({ paradaId: p.id, texto: situacao === "feita" ? `Parada ${numero(p)} feita.` : `Parada ${numero(p)} não feita (${motivo ?? "sem motivo"}).` });
     void enviar();
   }
 
@@ -112,6 +115,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
     const r = await reordenarAcao({ linhaId, ids }).catch(() => ({ ok: false }));
     setOcupado(false);
     if (!r.ok) return setAviso("Não consegui mudar a ordem agora. Tente de novo.");
+    setAviso(`Parada ${numero(p)} ficou para o fim. Você volta nela depois.`);
     router.refresh();
   }
 
@@ -154,7 +158,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
       <div className="flex flex-col gap-4 px-4 py-8">
         <h1 className="text-metrica">Linha concluída</h1>
         <p className="text-corpo">
-          <strong>{concluidas.length - naoDeu.length}</strong> feitas · <strong>{naoDeu.length}</strong> não deu
+          <strong>{concluidas.length - naoDeu.length}</strong> feitas · <strong>{naoDeu.length}</strong> não {naoDeu.length === 1 ? "feita" : "feitas"}
         </p>
         {fila.length ? <OfflineBanner /> : null}
         {naoDeu.map((p) => (
@@ -165,6 +169,9 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
             Desfazer a última marca
           </Button>
         ) : null}
+        <Link href={`/linha/${linhaId}`} prefetch={false} className="ml-btn ml-btn--secondary no-underline">
+          <span className="ml-btn__label">Exibir rota</span>
+        </Link>
         <Link href="/inicio" className="ml-btn ml-btn--primary no-underline">
           <span className="ml-btn__label">Voltar ao início</span>
         </Link>
@@ -179,8 +186,8 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="flex flex-col gap-3 px-4 pt-4">
-        <Link href={`/linha/${linhaId}`} className="inline-flex min-h-12 items-center self-start text-corpo font-semibold underline underline-offset-4">
-          Ver a linha toda
+        <Link href={`/linha/${linhaId}`} prefetch={false} className="inline-flex min-h-12 items-center self-start text-corpo font-semibold underline underline-offset-4">
+          Exibir rota
         </Link>
         <DayProgress done={concluidas.length} total={paradas.length} coletasFaltando={coletasFaltando} entregasFaltando={entregasFaltando} />
         {!online || fila.length ? <OfflineBanner /> : null}
@@ -248,15 +255,15 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
         </a>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" icon="check" className="px-2!" onClick={() => marcar(atual, "feita")}>
-            Feito
+            Feita
           </Button>
           <Button variant="secondary" icon="x" className="px-2!" onClick={() => setMotivosAbertos(true)}>
-            Não deu
+            Não feita
           </Button>
         </div>
       </div>
 
-      <BottomSheet open={motivosAbertos} title="Por que não deu?" onClose={() => setMotivosAbertos(false)}>
+      <BottomSheet open={motivosAbertos} title="Por que não foi feita?" onClose={() => setMotivosAbertos(false)}>
         <div className="flex flex-col gap-2">
           {MOTIVOS.map((m) => (
             <Button key={m} variant="secondary" onClick={() => marcar(atual, "nao_deu", m)}>
