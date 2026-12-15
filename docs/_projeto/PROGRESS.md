@@ -112,6 +112,13 @@
 - Segurança/LGPD/infra: `fecharDia`/`reabrirDia` conferem o dono no UPDATE (where usuario_id) e usam id validado com zod (uuid); sem dado novo de terceiros; histórico limitado a 14 dias por consulta (máx. 60) e só do próprio usuário; o resumo mostra só endereço/cliente já salvos e o motivo (texto curto, zod máx. 60). Custo: 2 consultas pequenas no Início (uma lista + uma contagem agrupada), sem N+1; revalidar a rota a cada marca troca o `router.refresh` separado por 1 render só.
 - Não verificado: celular real, produção, dia com muitas paradas (90) fechando no 4G.
 
+## Feedback do motorista (15/12/2026) — PR 5: Adicionar mais paradas
+- Na conferência (linha nova e "Mudar as paradas"): botão "Adicionar mais paradas" abre uma folha com **Falar mais**, **Foto ou prints** e **Colar ou digitar**. As lidas entram no fim da lista; o que já estava ali não muda; cartão repetido (mesmo trecho lido de novo, print que se sobrepõe) não entra de novo e o aviso diz quantas ficaram de fora. "Adicionar parada" virou "Digitar uma parada".
+- Áudio longo: o gravador continua parando sozinho em 4 min (cabe folgado no limite de envio); lista grande = gravar em partes e usar "Adicionar mais paradas" a cada parte (texto de ajuda na tela de gravar). Fotos: até 10 por vez, quantas rodadas quiser.
+- Limite de 90 paradas (`MAX_PARADAS`): o que não cabe não some em silêncio ("não coube"), e os botões de adicionar se desligam com a lista cheia. Se a folha fechar durante a leitura, o resultado atrasado é descartado (não sobrescreve a lista).
+- Segurança/LGPD/infra: nenhuma rota nova (usa `/api/extrair`, que já exige sessão, rate limit, tamanho e cota); áudio/foto continuam sem ser salvos; o rascunho local (nomes e endereços de terceiros no celular) é apagado ao salvar. Sem consulta nova no servidor.
+- Não verificado: microfone/câmera em celular real, leitura real da IA (e2e simula), prints reais da Rodonaves em sequência.
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

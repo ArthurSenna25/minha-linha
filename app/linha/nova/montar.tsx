@@ -6,6 +6,7 @@ import { paradaVazia, type Parada } from "@/lib/ia/esquema";
 import { Conferencia } from "../conferencia";
 import { Gravador } from "./gravador";
 import { LerFotos, MAX_FOTOS } from "./fotos";
+import { lerLista } from "./ler-lista";
 
 export const CHAVE_NOVA = "ml:rascunho:nova";
 
@@ -51,14 +52,10 @@ export function MontarLinha() {
     setErro("");
     setEtapa({ k: "lendo", de });
     try {
-      const res = await fetch("/api/extrair", { method: "POST", body: corpo });
-      const j = (await res.json().catch(() => ({}))) as { paradas?: Parada[]; erro?: string };
-      if (!res.ok || !j.paradas) throw new Error(j.erro || "Não consegui ler a lista agora. Tente de novo ou digite as paradas.");
-      if (!j.paradas.length) throw new Error("Não achei paradas nessa lista. Confira e tente de novo, ou digite as paradas.");
-      conferir(j.paradas);
+      conferir(await lerLista(corpo));
     } catch (e) {
       // Volta para onde estava, com o texto e as fotos intactos.
-      setErro(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Sem conexão agora. Tente de novo quando tiver sinal.");
+      setErro(e instanceof Error ? e.message : "Não consegui ler a lista agora.");
       setEtapa({ k: de });
     }
   }

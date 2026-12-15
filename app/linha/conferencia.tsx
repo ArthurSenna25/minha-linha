@@ -3,8 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BottomSheet, Button, Icon, StopCard } from "@/components/ui";
-import { duvidaDa, paradaVazia, type Parada } from "@/lib/ia/esquema";
+import { duvidaDa, MAX_PARADAS, paradaVazia, type Parada } from "@/lib/ia/esquema";
+import { acrescentar } from "@/lib/ia/juntar";
 import { salvarLinhaAcao } from "./acoes";
+import { AdicionarMais } from "./adicionar-mais";
 import { EditarParada } from "./editar-parada";
 
 export interface ConferenciaProps {
@@ -36,6 +38,7 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
   const [editando, setEditando] = useState<number | null>(null);
   const [tirada, setTirada] = useState<{ p: Parada; i: number } | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [maisAberto, setMaisAberto] = useState(false);
   const [aviso, setAviso] = useState<{ tom: "ok" | "erro"; texto: string } | null>(null);
 
   // Mudanças guardadas neste celular e ainda não salvas (só lê; grava em mudar()).
@@ -73,6 +76,16 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
     if (!tirada) return;
     mudar([...itens.slice(0, tirada.i), tirada.p, ...itens.slice(tirada.i)]);
     setTirada(null);
+  }
+
+  function acrescentarLidas(lidas: Parada[]) {
+    const r = acrescentar(itens, lidas);
+    setMaisAberto(false);
+    mudar(r.paradas);
+    const partes = [r.entraram ? `Entraram ${r.entraram} ${r.entraram === 1 ? "parada nova" : "paradas novas"}.` : "Nenhuma parada nova."];
+    if (r.repetidas) partes.push(`${r.repetidas} ${r.repetidas === 1 ? "repetida ficou" : "repetidas ficaram"} de fora.`);
+    if (r.cortadas) partes.push(`A linha aceita até ${MAX_PARADAS} paradas: ${r.cortadas} não ${r.cortadas === 1 ? "coube" : "couberam"}.`);
+    setAviso({ tom: r.entraram ? "ok" : "erro", texto: partes.join(" ") });
   }
 
   async function salvar() {
@@ -123,7 +136,7 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
       ) : null}
 
       {itens.length === 0 ? (
-        <p className="text-corpo text-ink-muted">Nenhuma parada ainda. Toque em &ldquo;Adicionar parada&rdquo; para digitar.</p>
+        <p className="text-corpo text-ink-muted">Nenhuma parada ainda. Toque em &ldquo;Adicionar mais paradas&rdquo;.</p>
       ) : (
         <ol className="flex flex-col gap-3" aria-label="Paradas da linha">
           {itens.map((p, i) => {
@@ -150,15 +163,19 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
         </ol>
       )}
 
+      <Button variant="secondary" icon="mais" disabled={itens.length >= MAX_PARADAS} onClick={() => setMaisAberto(true)}>
+        Adicionar mais paradas
+      </Button>
       <Button
-        variant="secondary"
-        icon="mais"
+        variant="text"
+        className="self-start"
+        disabled={itens.length >= MAX_PARADAS}
         onClick={() => {
           mudar([...itens, paradaVazia()]);
           setEditando(itens.length);
         }}
       >
-        Adicionar parada
+        Digitar uma parada
       </Button>
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-line-subtle bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
@@ -185,6 +202,10 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
           </Button>
         </div>
       </div>
+
+      <BottomSheet open={maisAberto} title="Adicionar mais paradas" onClose={() => setMaisAberto(false)}>
+        {maisAberto ? <AdicionarMais onLidas={acrescentarLidas} /> : null}
+      </BottomSheet>
 
       <BottomSheet
         open={editando !== null && !!itens[editando]}
