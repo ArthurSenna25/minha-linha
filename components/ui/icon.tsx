@@ -15,6 +15,9 @@ const ICONES = {
   texto: "M4 6h16 M4 10h16 M4 14h10 M4 18h7",
   mais: "M12 5v14 M5 12h14",
   mover: "M12 3v18 M8 7l4-4 4 4 M8 17l4 4 4-4",
+  /** Seis pontinhos: "segure aqui e arraste" (o sinal de arrastar que todo app usa). */
+  pegar: "M9 5.5h.01 M15 5.5h.01 M9 12h.01 M15 12h.01 M9 18.5h.01 M15 18.5h.01",
+  depois: "M12 7v5l3 2 M20.5 12a8.5 8.5 0 1 1-2.5-6 M18 2.5v3.5h-3.5",
 } as const;
 
 export type IconName = keyof typeof ICONES;

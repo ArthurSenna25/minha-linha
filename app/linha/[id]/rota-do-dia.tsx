@@ -162,13 +162,16 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
     if (minutosDoRelogio(v) != null) localStorage.setItem(CHAVE_SAIDA, v);
   }
 
-  async function reordenar(ids: string[]) {
+  async function reordenar(ids: string[]): Promise<boolean> {
     setOrdemLocal({ de: doServidor, ids });
     const r = await reordenarAcao({ linhaId, ids }).catch(() => ({ ok: false }));
     if (!r.ok) {
       setAviso("Não consegui salvar a nova ordem. Tente de novo.");
       setOrdemLocal(null);
-    } else router.refresh();
+      return false;
+    }
+    router.refresh();
+    return true;
   }
 
   const { lista, alca, cartao, estiloDoItem, arrastando, anuncio } = useArrastar({ ids: paradas.map((p) => p.id), onSoltar: (ids) => void reordenar(ids) });
@@ -244,6 +247,18 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
     setAviso(null);
     if (antes && (antes.endereco !== p.endereco || antes.cidade !== p.cidade)) tentou.current = false;
     router.refresh();
+  }
+
+  // Atalhos de ordem na folha da parada (como o "fazer esta primeiro" dos apps de rota), para quem não quer arrastar.
+  const pendentesIds = paradas.filter((x) => x.status === "pendente").map((x) => x.id);
+  async function levar(id: string, para: "primeiro" | "fim") {
+    setEditando(null);
+    const ids = paradas.map((x) => x.id).filter((x) => x !== id);
+    const n = paradas.findIndex((x) => x.id === id) + 1;
+    // "Primeiro" = antes da primeira que ainda falta (as já feitas ficam onde estão).
+    const onde = para === "fim" ? ids.length : Math.max(0, ids.indexOf(pendentesIds.find((x) => x !== id) ?? ""));
+    if (!(await reordenar([...ids.slice(0, onde), id, ...ids.slice(onde)]))) return;
+    setAviso(para === "fim" ? `A parada ${n} foi para o fim da lista.` : `A parada ${n} agora é a primeira.`);
   }
 
   const confirmar = (p: ParadaRota) => p.lat != null && p.lng != null && gravar(p.id, p.lat, p.lng);
@@ -341,7 +356,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
         {anuncio}
       </p>
       {paradas.filter((p) => p.status === "pendente").length > 1 ? (
-        <p className="text-apoio text-ink-muted">Para mudar a ordem, segure uma parada e arraste para onde quiser.</p>
+        <p className="text-apoio text-ink-muted">Para mudar a ordem, segure uma parada e arraste. Ou toque em “Editar” e escolha “Fazer primeiro” ou “Deixar para o fim”.</p>
       ) : null}
       <ol ref={lista} className="flex list-none flex-col gap-3 p-0" aria-label="Paradas na ordem da rota">
         {paradas.map((p, i) => {
@@ -352,7 +367,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
               key={p.id}
               style={estiloDoItem(i)}
               {...(movel ? cartao(i) : {})}
-              className={[movel ? "ml-arrastavel" : "", arrastando === i ? "rounded-lg shadow-[var(--shadow-2)]" : ""].filter(Boolean).join(" ") || undefined}
+              className={["relative", movel ? "ml-arrastavel" : "", arrastando === i ? "rounded-lg shadow-[var(--shadow-2)]" : ""].filter(Boolean).join(" ") || undefined}
               onClick={() => setSelecionado(p.id)}
             >
               <StopCard
@@ -367,27 +382,27 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
                 obs={resumo(p) || undefined}
               >
                 {movel && previsao.get(p.id) ? <Chegada p={previsao.get(p.id)!} janelaAte={p.janelaAte} /> : null}
-                <div className="flex gap-2">
-                  {movel ? (
-                    <button
-                      type="button"
-                      className="ml-btn ml-btn--secondary ml-alca"
-                      aria-label={`Mover a parada ${i + 1}: segure e arraste, ou use as setas para cima e para baixo`}
-                      {...alca(i, p.id)}
-                    >
-                      <Icon name="mover" />
-                    </button>
-                  ) : null}
-                  <button type="button" className="ml-btn ml-btn--secondary min-w-0 flex-1 px-3" aria-label={`Editar parada ${i + 1}`} onClick={() => setEditando(p.id)}>
-                    <span className="ml-btn__label">Editar</span>
-                  </button>
-                </div>
+                <button type="button" className="ml-btn ml-btn--secondary px-3" aria-label={`Editar parada ${i + 1}`} onClick={() => setEditando(p.id)}>
+                  <span className="ml-btn__label">Editar</span>
+                </button>
                 {p.lat != null && p.qualidade === "aproximada" ? (
                   <Button variant="secondary" onClick={() => void confirmar(p)}>
                     O ponto está certo
                   </Button>
                 ) : null}
               </StopCard>
+              {movel ? (
+                <button
+                  type="button"
+                  className="ml-alca"
+                  aria-label={`Mover a parada ${i + 1}: segure e arraste, ou use as setas para cima e para baixo`}
+                  title="Segure e arraste"
+                  {...alca(i, p.id)}
+                  onClick={() => setAviso("Para mudar a ordem, segure a parada e arraste para cima ou para baixo. Ou toque em “Editar” e escolha “Fazer primeiro”.")}
+                >
+                  <Icon name="pegar" size={28} />
+                </button>
+              ) : null}
             </li>
           );
         })}
@@ -447,6 +462,19 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
                 }}
                 onPronto={(p) => void guardarEdicao(alvo.id, p)}
               />
+            ) : null}
+            {alvo && alvo.status === "pendente" && pendentesIds.length > 1 ? (
+              <div className="mt-4 flex flex-col gap-2 border-t-2 border-line-subtle pt-4">
+                <p className="text-rotulo text-ink-muted">Ordem</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="secondary" className="px-2!" disabled={pendentesIds[0] === alvo.id} onClick={() => void levar(alvo.id, "primeiro")}>
+                    Fazer primeiro
+                  </Button>
+                  <Button variant="secondary" className="px-2!" disabled={pendentesIds.at(-1) === alvo.id} onClick={() => void levar(alvo.id, "fim")}>
+                    Deixar para o fim
+                  </Button>
+                </div>
+              </div>
             ) : null}
           </BottomSheet>
         );

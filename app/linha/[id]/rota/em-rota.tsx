@@ -55,7 +55,8 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
   useAoVoltar();
   const [motivosAbertos, setMotivosAbertos] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
-  const [desfazer, setDesfazer] = useState<{ paradaId: string; texto: string } | null>(null);
+  // O que o "Desfazer" da barra de baixo volta: uma marca (feita/não feita) ou a ordem de antes de pular/adiantar.
+  const [desfazer, setDesfazer] = useState<{ texto: string; paradaId: string } | { texto: string; ordem: string[] } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [agora] = useState(minutosAgoraBrasilia);
   const enviando = useRef(false);
@@ -102,19 +103,40 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
 
   function voltar() {
     if (!desfazer) return;
-    juntarMarca(linhaId, { paradaId: desfazer.paradaId, situacao: "pendente" });
     setDesfazer(null);
+    if ("ordem" in desfazer) return void mudarOrdem(desfazer.ordem);
+    juntarMarca(linhaId, { paradaId: desfazer.paradaId, situacao: "pendente" });
     void enviar();
   }
 
-  async function deixarParaDepois(p: ParadaRota) {
-    const ids = [...paradas.filter((x) => x.id !== p.id).map((x) => x.id), p.id];
+  const nome = (p: ParadaRota) => p.endereco || p.cliente || `Parada ${numero(p)}`;
+
+  /** Grava uma ordem nova (pular, adiantar ou desfazer). Devolve se deu certo. */
+  async function mudarOrdem(ids: string[]): Promise<boolean> {
     setOcupado(true);
+    setAviso(null);
     const r = await reordenarAcao({ linhaId, ids }).catch(() => ({ ok: false }));
     setOcupado(false);
-    if (!r.ok) return setAviso("Não consegui mudar a ordem agora. Tente de novo.");
-    setAviso(`Parada ${numero(p)} ficou para o fim. Você volta nela depois.`);
+    if (!r.ok) {
+      setAviso("Sem conexão para mudar a ordem agora. Tente de novo.");
+      return false;
+    }
     router.refresh();
+    return true;
+  }
+
+  /** "Pular, faço depois": a parada vai para o fim da lista (como o "tentar de novo mais tarde" dos apps de entrega). */
+  async function pular(p: ParadaRota) {
+    const antes = paradas.map((x) => x.id);
+    if (await mudarOrdem([...antes.filter((id) => id !== p.id), p.id])) setDesfazer({ texto: `${nome(p)} foi para o fim da lista.`, ordem: antes });
+  }
+
+  /** "Ir agora": uma das próximas passa a ser a atual (o resto não muda de ordem). */
+  async function irAgora(p: ParadaRota) {
+    const antes = paradas.map((x) => x.id);
+    const semEla = antes.filter((id) => id !== p.id);
+    const onde = semEla.indexOf(atual.id);
+    if (await mudarOrdem([...semEla.slice(0, onde), p.id, ...semEla.slice(onde)])) setDesfazer({ texto: `Agora: ${nome(p)}.`, ordem: antes });
   }
 
   async function refazerDaqui() {
@@ -127,7 +149,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
     );
     const r = await otimizarAcao({ linhaId, inicioMin: minutosAgoraBrasilia(), ...(daqui ? { daqui } : {}) }).catch(() => ({ ok: false as const, erro: "Sem conexão agora. A ordem atual continua." }));
     setOcupado(false);
-    setAviso(r.ok ? (daqui ? "Ordem refeita a partir de onde você está." : "Ordem refeita a partir da última parada feita.") : r.erro);
+    setAviso(r.ok ? (daqui ? "Pronto: o que falta ficou na ordem do caminho mais curto, a partir de onde você está." : "Pronto: o que falta ficou na ordem do caminho mais curto, a partir da última parada feita.") : r.erro);
     if (r.ok) router.refresh();
   }
 
@@ -208,14 +230,32 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
           {atual.lat == null ? <p className="text-apoio">Sem ponto no mapa: o {NOME_APP[app]} abre pelo endereço escrito.</p> : null}
         </StopCard>
 
+        {pendentes.length > 1 ? (
+          <Button variant="secondary" icon="depois" disabled={ocupado} onClick={() => void pular(atual)}>
+            Pular, faço depois
+          </Button>
+        ) : null}
+
         {proximas.length ? (
-          <section aria-label="Próximas paradas" className="flex flex-col gap-1">
-            <h2 className="text-rotulo text-ink-muted">Depois</h2>
-            <ol className="m-0 flex list-none flex-col gap-1 p-0 text-apoio">
+          <section aria-label="Próximas paradas" className="flex flex-col gap-2">
+            <h2 className="text-rotulo text-ink-muted">Depois desta</h2>
+            <ol className="m-0 flex list-none flex-col gap-2 p-0">
               {proximas.map((p) => (
-                <li key={p.id}>
-                  <strong>{numero(p)}</strong> · {p.endereco || p.cliente}
-                  {chega.get(p.id) ? ` · ~${relogio(chega.get(p.id)!.chegadaMin)}` : ""}
+                <li key={p.id} className="flex min-h-14 items-center gap-3 rounded-md border-2 border-line-subtle px-3 py-2">
+                  <span className="text-corpo-forte">{numero(p)}</span>
+                  <span className="min-w-0 flex-1 text-apoio">
+                    <span className="block truncate">{nome(p)}</span>
+                    {chega.get(p.id) ? <span className="text-ink-muted">chega ~{relogio(chega.get(p.id)!.chegadaMin)}</span> : null}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={ocupado}
+                    onClick={() => void irAgora(p)}
+                    className="min-h-12 shrink-0 rounded-md border-2 border-border bg-surface-raised px-3 text-corpo font-bold"
+                    aria-label={`Ir agora na parada ${numero(p)}: ${nome(p)}`}
+                  >
+                    Ir agora
+                  </button>
                 </li>
               ))}
             </ol>
@@ -226,18 +266,11 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
             {aviso}
           </p>
         ) : null}
-        <div className="flex flex-wrap gap-x-2">
-          {pendentes.length > 1 ? (
-            <Button variant="text" disabled={ocupado} onClick={() => void deixarParaDepois(atual)}>
-              Deixar para depois
-            </Button>
-          ) : null}
-          {pendentes.length > 1 ? (
-            <Button variant="text" disabled={ocupado} onClick={() => void refazerDaqui()}>
-              Refazer a ordem daqui
-            </Button>
-          ) : null}
-        </div>
+        {pendentes.length > 2 ? (
+          <Button variant="text" className="self-center" disabled={ocupado} onClick={() => void refazerDaqui()}>
+            Arrumar o que falta pelo caminho mais curto
+          </Button>
+        ) : null}
       </div>
 
       <div className="sticky bottom-0 z-10 flex flex-col gap-2 border-t-2 border-border bg-surface px-4 py-3">
