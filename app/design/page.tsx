@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Vitrine } from "./vitrine";
 
 // Página interna de conferência visual do design system. Fora da navegação, sem dados reais.
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default function DesignPage() {
+  if (process.env.VERCEL_ENV === "production") notFound();
   return (
     <main className="flex flex-col">
       <header className="px-4 py-6">
