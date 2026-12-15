@@ -133,7 +133,13 @@
 - Segurança/infra: nada novo no servidor (reordenar usa a mesma action com checagem de dono; `/api/ponto` continua autenticada). Só código de cliente e CSS; sem dado novo, sem dependência nova, sem custo.
 - e2e: `arrastar.spec` (mouse pelo corpo e pela alça; toque real por CDP no Chromium, WebKit só mouse). `rota.spec` ficava instável por recarregar com `?calcular=1` (refazia a ordem): agora usa endereço limpo.
 - Não verificado: dedo de verdade em iPhone/Android (segurar para arrastar, rolagem com a lista longa), VoiceOver/TalkBack no arrastar.
-- **Aberto (Senna, 15/12, ainda não feito):** distância/tempo errados (97 km em Lins), parada 4 (Pedro Lemos Garcia) fora do mapa e linha pulando a base, e UX do "Deixar para depois"/"Mover" ainda confusa. Vai para revisão profunda de rota e UX em thread própria.
+
+## Rota em Lins (Senna, 15/12): 97 km, parada fora do mapa, linha pulando a base
+- Causa (reproduzida no Geoapify real): "Rua Pedro Lemos Garcia, Lins" volta certa em Lins mas com nota 0,36 (o Geoapify baixa a nota quando a cidade vem no texto); o app pegava só o 1º resultado e recusava abaixo de 0,5, e com número aceitava qualquer cidade. A rua ficava sem ponto ou caía em rua parecida de outra cidade (Araxá/MG, Nova Iguaçu/RJ), e o km ia a 97.
+- Agora (`lerBusca`): pede 5 resultados e fica com o 1º que vale: rua/casa, **na cidade escrita na parada** (sem cidade = até 20 km da base) e no máximo 150 km da base; nota da rua ≥ 0,3; número que o mapa não conhece vira "aproximada". Nada fora disso entra: a parada fica com "?" e o aviso "não achei no mapa. Toque em Editar e confira a rua e a cidade". Cache de endereços com chave nova (`v2`): o que foi guardado antes não volta.
+- Teste real (4 ruas em Lins, base no centro): todas em Lins, base→1→2→3→4→base = 15 km, 24 min pela estrada.
+- Linha azul (as duas telas): base → paradas na ordem da lista → base (`trajetoDoDia`).
+- Linha antiga do teste do Senna continua com o ponto errado gravado: refazer a linha (ou Editar a parada) busca de novo.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.

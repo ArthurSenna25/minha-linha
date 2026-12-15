@@ -9,7 +9,7 @@ import type { BancoPg } from "@/lib/db";
 import { enderecoSalvo, geoCache, linha, parada, usuario } from "@/lib/db/schema";
 import { reservarCreditos, PROVEDOR_GEO } from "./cota";
 import { buscarEndereco, ErroGeo, type Achado } from "./geoapify";
-import { CENTRO_LINS, consultaNormalizada, textoDeBusca } from "./normalizar";
+import { CENTRO_LINS, consultaNormalizada } from "./normalizar";
 
 export interface ResultadoGeo {
   achadas: number;
@@ -18,7 +18,9 @@ export interface ResultadoGeo {
   semCota: boolean;
 }
 
-type Buscar = (texto: string, vies: { lat: number; lng: number }) => Promise<Achado | null>;
+type Buscar = (endereco: string, cidade: string, vies: { lat: number; lng: number }) => Promise<Achado | null>;
+/** v2: a busca passou a conferir a cidade; o que o cache guardou antes pode estar em outra cidade. */
+const VERSAO_CACHE = "v2 ";
 const CONCORRENCIA = 3;
 
 export async function geocodificarLinha(
@@ -43,7 +45,7 @@ export async function geocodificarLinha(
   const r: ResultadoGeo = { achadas: 0, naoAchadas: 0, semCota: false };
   const emAndamento = new Map<string, Promise<Achado | null>>();
 
-  async function achar(chave: string, texto: string): Promise<Achado | null> {
+  async function achar(chave: string, endereco: string, cidade: string): Promise<Achado | null> {
     const [salvo] = await db
       .select()
       .from(enderecoSalvo)
@@ -53,7 +55,7 @@ export async function geocodificarLinha(
     const [cache] = await db
       .select()
       .from(geoCache)
-      .where(and(eq(geoCache.provedor, PROVEDOR_GEO), eq(geoCache.consultaNormalizada, chave)));
+      .where(and(eq(geoCache.provedor, PROVEDOR_GEO), eq(geoCache.consultaNormalizada, VERSAO_CACHE + chave)));
     if (cache) {
       await db.update(geoCache).set({ usos: sql`${geoCache.usos} + 1`, ultimoUsoEm: new Date() }).where(eq(geoCache.id, cache.id));
       return { lat: cache.lat, lng: cache.lng, enderecoFormatado: cache.enderecoFormatado ?? "", cidade: cache.cidade, placeId: cache.placeId, qualidade: cache.qualidadeGeo };
@@ -65,7 +67,7 @@ export async function geocodificarLinha(
     }
     let a: Achado | null;
     try {
-      a = await buscar(texto, vies);
+      a = await buscar(endereco, cidade, vies);
     } catch (e) {
       if (e instanceof ErroGeo && e.motivo === "cota") r.semCota = true;
       else console.error("[geocodificar] falha:", e instanceof Error ? e.message : "erro");
@@ -74,7 +76,7 @@ export async function geocodificarLinha(
     if (a && a.qualidade !== "confirmada_manual")
       await db
         .insert(geoCache)
-        .values({ provedor: PROVEDOR_GEO, consultaNormalizada: chave, enderecoFormatado: a.enderecoFormatado, cidade: a.cidade, placeId: a.placeId, lat: a.lat, lng: a.lng, qualidadeGeo: a.qualidade })
+        .values({ provedor: PROVEDOR_GEO, consultaNormalizada: VERSAO_CACHE + chave, enderecoFormatado: a.enderecoFormatado, cidade: a.cidade, placeId: a.placeId, lat: a.lat, lng: a.lng, qualidadeGeo: a.qualidade })
         .onConflictDoNothing();
     return a;
   }
@@ -88,7 +90,7 @@ export async function geocodificarLinha(
     const chave = consultaNormalizada(endereco, p.cidade ?? "");
     let ativo = emAndamento.get(chave);
     if (!ativo) {
-      ativo = achar(chave, textoDeBusca(endereco, p.cidade ?? ""));
+      ativo = achar(chave, endereco, (p.cidade ?? "").trim());
       emAndamento.set(chave, ativo);
     }
     const a = await ativo;

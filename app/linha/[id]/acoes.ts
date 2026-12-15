@@ -7,7 +7,6 @@ import { getDb } from "@/lib/db";
 import { reservarCreditos } from "@/lib/geo/cota";
 import { buscarEndereco, ErroGeo } from "@/lib/geo/geoapify";
 import { lerAjustes, salvarBase } from "@/lib/geo/geocodificar";
-import { textoDeBusca } from "@/lib/geo/normalizar";
 import { buscarEstrada, creditosEstrada, MAX_PONTOS_ESTRADA, type Perna } from "@/lib/geo/estrada";
 import { usuario } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
@@ -171,7 +170,7 @@ export async function salvarSaidaAcao(dados: unknown): Promise<ResultadoSaida> {
   if (!(await reservarCreditos(db, id, 1))) return { ok: false, erro: "A busca de endereços acabou por hoje. Use “Onde estou agora”." };
   try {
     const atual = await lerAjustes(db, id);
-    const a = await buscarEndereco(textoDeBusca(endereco, cidade), atual.base ?? undefined);
+    const a = await buscarEndereco(endereco, cidade, atual.base ?? undefined);
     if (!a) return { ok: false, erro: "Não achei esse endereço. Confira a rua, o número e a cidade." };
     const nome = a.enderecoFormatado || endereco;
     await salvarBase(db, id, { lat: a.lat, lng: a.lng, endereco: nome });

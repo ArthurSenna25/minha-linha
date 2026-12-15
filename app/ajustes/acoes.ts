@@ -6,7 +6,6 @@ import { getDb } from "@/lib/db";
 import { reservarCreditos } from "@/lib/geo/cota";
 import { buscarEndereco, ErroGeo } from "@/lib/geo/geoapify";
 import { lerAjustes, salvarBase } from "@/lib/geo/geocodificar";
-import { textoDeBusca } from "@/lib/geo/normalizar";
 
 export interface EstadoAjustes {
   erro?: string;
@@ -52,7 +51,7 @@ export async function salvarAjustes(_: EstadoAjustes, dados: FormData): Promise<
   if (!(await reservarCreditos(db, id, 1)))
     return { erro: "A busca de endereços acabou por hoje. Toque em “Usar onde estou agora” estando na base." };
   try {
-    const a = await buscarEndereco(textoDeBusca(endereco, cidade), atual.base ?? undefined);
+    const a = await buscarEndereco(endereco, cidade, atual.base ?? undefined);
     if (!a) return { erro: "Não achei esse endereço. Confira a rua, o número e a cidade, ou use “Usar onde estou agora”." };
     await salvarBase(db, id, { lat: a.lat, lng: a.lng, endereco: a.enderecoFormatado || endereco, appNavegacao: app });
     return { ok: `Base salva: ${a.enderecoFormatado || endereco}` };
