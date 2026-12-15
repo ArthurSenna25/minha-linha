@@ -80,11 +80,29 @@ export function planejar(
   return { previsoes, km: Math.round(km * 10) / 10, fimMin, voltaMin, atrasadas };
 }
 
-/** O que o otimizador quer diminuir: tempo total + atraso pesado. */
+/** Desempate: entre ordens de mesmo tempo total, vence a que chega antes em cada parada (vizinha primeiro). */
+const PESO_CHEGADA = 0.001;
+
+/**
+ * O que o otimizador quer diminuir: tempo total + atraso pesado. Sem arredondar
+ * (arredondar criava empates falsos) e com desempate pela soma das chegadas, senão
+ * numa volta à base "perto→longe" e "longe→perto" custam o mesmo e a ordem sai ao acaso.
+ */
 function custo(ordem: ParadaPlano[], origem: Ponto | null, inicioMin: number, destino: Ponto | null): number {
-  const p = planejar(ordem, origem, inicioMin, destino);
-  const atraso = p.previsoes.reduce((s, x) => s + x.atrasoMin, 0);
-  return (p.voltaMin ?? p.fimMin) - inicioMin + PESO_ATRASO * atraso;
+  let agora = inicioMin;
+  let pos = origem;
+  let atraso = 0;
+  let chegadas = 0;
+  for (const p of ordem) {
+    if (pos) agora += minutosDeKm(distanciaRuaKm(pos, p));
+    chegadas += agora - inicioMin;
+    if (p.janelaDe != null && agora < p.janelaDe) agora = p.janelaDe;
+    if (p.janelaAte != null && agora > p.janelaAte) atraso += agora - p.janelaAte;
+    agora += MIN_POR_PARADA;
+    pos = p;
+  }
+  if (pos && destino && ordem.length) agora += minutosDeKm(distanciaRuaKm(pos, destino));
+  return agora - inicioMin + PESO_ATRASO * atraso + PESO_CHEGADA * chegadas;
 }
 
 /** Vizinho mais próximo guloso a partir de `prefixo`, escolhendo o que custa menos a cada passo. */

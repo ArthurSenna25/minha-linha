@@ -66,9 +66,10 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await page.reload();
   await expect(primeiro()).toHaveText("Rua B, 2");
 
-  // Melhor ordem responde e mantém as 3 paradas.
-  await page.getByRole("button", { name: "Melhor ordem" }).click();
-  await expect(page.getByText(/Pronto: de|A ordem já estava boa/)).toBeVisible();
+  // Calcular rota (um botão só) responde e mantém as 3 paradas; a saída aparece na tela.
+  await expect(page.getByText("Saio de")).toBeVisible();
+  await page.getByRole("button", { name: "Calcular rota" }).click();
+  await expect(page.getByText(/Pronto: de|Pronto: a ordem já estava boa/)).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("ol article")).toHaveCount(3);
   await foto(page, "rota-melhor-ordem", proj);
 

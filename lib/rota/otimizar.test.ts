@@ -97,3 +97,17 @@ describe("planejar com trechos reais por estrada", () => {
     expect(plano.voltaMin).toBe(500 + 5 + 30);
   });
 });
+
+describe("vizinha primeiro (caso do motorista)", () => {
+  // Coordenadas reais do Geoapify para a rua de saída, a vizinha (~0,6 km) e uma mais longe (~2,5 km).
+  const saida = { lat: -21.67033, lng: -49.7261 };
+  const vizinha: ParadaPlano = { id: "perto", lat: -21.67567, lng: -49.72631, prioridade: false, janelaDe: null, janelaAte: null };
+  const longe: ParadaPlano = { id: "longe", lat: -21.69221, lng: -49.72357, prioridade: false, janelaDe: null, janelaAte: null };
+  it("com volta à base, a vizinha da saída vem antes, venha a lista como vier", () => {
+    expect(ids(otimizar([longe, vizinha], saida, 8 * 60, saida))).toBe("pertolonge");
+    expect(ids(otimizar([vizinha, longe], saida, 8 * 60, saida))).toBe("pertolonge");
+  });
+  it("sem volta também", () => {
+    expect(ids(otimizar([longe, vizinha], saida, 8 * 60, null))).toBe("pertolonge");
+  });
+});
