@@ -10,7 +10,7 @@ export const LIMITES = {
 } as const;
 
 // Formatos que o Gemini lê. Android grava webm/ogg (opus); iPhone grava mp4 (aac).
-const AUDIO = ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/aac", "audio/wav", "audio/x-m4a"];
+const AUDIO = ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/mp3", "audio/aac", "audio/wav", "audio/x-wav", "audio/wave", "audio/flac", "audio/x-m4a", "audio/m4a"];
 const IMAGEM = ["image/jpeg", "image/png", "image/webp"];
 
 export const MENSAGENS_IA = {
@@ -52,7 +52,7 @@ export async function lerPedido(form: FormData): Promise<Lido> {
       tipo: "arquivos",
       arquivos: await Promise.all(
         arquivos.map(async (a) => ({
-          mime: mimeBase(a.type) === "audio/x-m4a" ? "audio/mp4" : mimeBase(a.type),
+          mime: ["audio/x-m4a", "audio/m4a"].includes(mimeBase(a.type)) ? "audio/mp4" : mimeBase(a.type),
           base64: Buffer.from(await a.arrayBuffer()).toString("base64"),
         })),
       ),

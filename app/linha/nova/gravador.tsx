@@ -12,6 +12,17 @@ interface GravadorProps {
   onErro: (mensagem: string) => void;
 }
 
+/** Por que o microfone não abriu, em palavras de motorista, dizendo o que fazer. */
+export function mensagemDoMicrofone(e: unknown): string {
+  const nome = e instanceof DOMException ? e.name : "";
+  if (nome === "NotAllowedError" || nome === "SecurityError")
+    return "O microfone está bloqueado para o Minha Linha. Toque no cadeado (ao lado do endereço do site) ou nos 3 pontinhos do navegador, abra Permissões e deixe o Microfone em Permitir. Depois toque em gravar de novo. Ou use o gravador do celular, logo abaixo.";
+  if (nome === "NotFoundError" || nome === "OverconstrainedError") return "Este celular não achou um microfone. Use o gravador do celular, logo abaixo, ou cole a lista.";
+  if (nome === "NotReadableError" || nome === "AbortError")
+    return "Outro app está usando o microfone. Feche o outro app (chamada, gravador) e tente de novo, ou use o gravador do celular, logo abaixo.";
+  return "Não consegui usar o microfone. Use o gravador do celular, logo abaixo, ou cole a lista.";
+}
+
 const relogio = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /**
@@ -22,6 +33,7 @@ export function Gravador({ onPronto, onErro }: GravadorProps) {
   const [gravando, setGravando] = useState(false);
   const [seg, setSeg] = useState(0);
   const rec = useRef<MediaRecorder | null>(null);
+  const gravadorDoCelular = useRef<HTMLInputElement>(null);
   const cancelado = useRef(false);
 
   useEffect(() => {
@@ -45,14 +57,15 @@ export function Gravador({ onPronto, onErro }: GravadorProps) {
 
   async function comecar() {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      onErro("Este celular não deixa gravar aqui. Cole ou digite a lista.");
+      // Sem getUserMedia = navegador de dentro de outro app (WhatsApp, Instagram…) ou página sem https.
+      onErro("Aqui dentro não dá para usar o microfone. Abra o Minha Linha no Chrome ou no Safari, ou use o gravador do celular, logo abaixo.");
       return;
     }
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      onErro("Não consegui usar o microfone. Libere o microfone para o Minha Linha nas configurações do celular, ou cole a lista.");
+    } catch (e) {
+      onErro(mensagemDoMicrofone(e));
       return;
     }
     const tipo = tipoDeAudio();
@@ -90,6 +103,22 @@ export function Gravador({ onPronto, onErro }: GravadorProps) {
         </p>
         <Button icon="mic" onClick={comecar}>
           Começar a gravar
+        </Button>
+        {/* Plano B que não depende de permissão do navegador: o gravador do próprio celular. */}
+        <input
+          ref={gravadorDoCelular}
+          type="file"
+          accept="audio/*"
+          capture
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) onPronto(f);
+          }}
+        />
+        <Button variant="secondary" onClick={() => gravadorDoCelular.current?.click()}>
+          Usar o gravador do celular
         </Button>
       </div>
     );
