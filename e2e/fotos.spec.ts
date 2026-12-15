@@ -38,3 +38,30 @@ test("várias fotos: tenta de novo sozinho, uma falha não perde as outras, repe
   await expect(page.getByRole("heading", { name: "Conferir paradas" })).toBeVisible();
   await expect(page.getByText("3 paradas")).toBeVisible(); // A, B, C: o B repetido entrou uma vez
 });
+
+test("microfone bloqueado: explica como liberar e oferece o gravador do celular; o arquivo gravado é lido", async ({ page }, info) => {
+  const proj = info.project.name;
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("negado", "NotAllowedError"));
+  });
+  let recebeu = "";
+  await page.route("**/api/extrair", async (r) => {
+    recebeu = r.request().headers()["content-type"] ?? "";
+    await r.fulfill({ json: { paradas: [parada("Cliente A", "Rua A, 1")] } });
+  });
+  await page.goto("/entrar");
+  await page.getByLabel("Usuário").fill(usuarioFotos(proj));
+  await page.getByLabel("Senha").fill(E2E.senha);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/inicio$/);
+  await page.getByRole("link", { name: "Montar minha linha" }).click();
+  await page.getByRole("button", { name: "Falar a lista" }).click();
+  await page.getByRole("button", { name: "Começar a gravar" }).click();
+  // Chromium recusa no getUserMedia (bloqueado); o WebKit de teste nem tem microfone: nos dois a saída é o gravador do celular.
+  await expect(page.getByText(/O microfone está bloqueado|Aqui dentro não dá para usar o microfone/)).toBeVisible();
+  await page.screenshot({ path: `test-results/telas/microfone-bloqueado-${proj}.png`, fullPage: true });
+
+  await page.locator('input[type="file"][accept="audio/*"]').setInputFiles({ name: "gravacao.m4a", mimeType: "audio/mp4", buffer: Buffer.alloc(3000, 1) });
+  await expect(page.getByRole("heading", { name: "Conferir paradas" })).toBeVisible();
+  expect(recebeu).toContain("multipart/form-data");
+});

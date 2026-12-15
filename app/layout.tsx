@@ -17,6 +17,7 @@ const plex = localFont({
 export const metadata: Metadata = {
   title: "Minha Linha",
   description: "Sua linha do dia, parada a parada.",
+  appleWebApp: { capable: true, title: "Minha Linha", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

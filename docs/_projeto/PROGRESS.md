@@ -82,7 +82,11 @@
 - UM botão "Calcular rota" (ordena + tempo/km por estrada, 1 ação no servidor); "Melhor ordem" e "Calcular tempo pela estrada" saíram. Se a estrada falhar (cota/rede), a ordem vale e a tela usa o aproximado.
 - otimizar(): custo sem arredondar + desempate por quem chega antes (volta à base "perto→longe" e "longe→perto" custavam o mesmo e saía ao acaso). Teste com as coordenadas reais do caso.
 - NÃO verificado: resposta real do Geoapify Routing na produção; webkit-360 do e2e de rota oscila no trecho sem sinal (já existia).
-- Próximos PRs, em ordem: microfone (6) · ícones PWA (7) · fotos (vários prints) · fluxo conferência→mapa→arrastar (2) · Feita/Não feita/Depois/Exibir rota (3) · Fechar o dia (4) · entrada mais completa (5).
+- **Banco (achado grave):** Vercel mostrou 640× EMAXCONNSESSION (pooler Supabase em modo session, 15 conexões; o mapa pede dezenas de tiles de uma vez). Isso derrubava login/foto/áudio e a tela dizia "não consegui ler". getDb() agora usa a porta 6543 (modo transaction) com `max_pipeline: 1` (sem isso o pooler travou: 5 consultas na mesma conexão = sem resposta) e `idle_timeout`. Medido no Supabase real: 60 consultas paralelas + transação ok. /api/extrair responde 503 "servidor ocupado" quando o banco falha.
+- **Fotos:** 1 foto por pedido, até 10 prints, tentam de novo sozinhas (503/rede), falha de uma não perde as outras ("Li 2 de 3"), cartões repetidos entre prints entram 1 vez (lib/ia/juntar.ts), lado até 2400 px (print comprido ficava ilegível a 1600), limite 40 leituras/h.
+- **Microfone:** código e cabeçalhos estavam certos (Permissions-Policy microphone=(self)); sem prompt costuma ser microfone bloqueado no site, navegador de dentro de outro app ou permissão do Android. Agora cada erro (bloqueado/sem microfone/em uso/sem getUserMedia) diz o que fazer e há o plano B "Usar o gravador do celular" (input audio capture). NÃO verificado em celular real.
+- **PWA:** ícones novos (pino + rota, grafite/âmbar): 192, 512, maskable 512, apple-icon 180, icon.svg; manifest com id/scope/maskable; favicon.ico padrão removido. NÃO verificado: instalação em celular real.
+- Próximos PRs, em ordem: fluxo conferência→mapa→arrastar (2) · Feita/Não feita/Depois/Exibir rota (3) · Fechar o dia (4) · entrada mais completa (5).
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
