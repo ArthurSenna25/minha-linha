@@ -101,6 +101,7 @@ export function Gravador({ onPronto, onErro }: GravadorProps) {
           Fale cada parada assim: <em>&ldquo;entrega na Rua Tal, 120, centro de Lins; coleta na …&rdquo;</em> Pode falar
           até 4 minutos.
         </p>
+        <p className="text-apoio text-ink-muted">Lista grande? Grave em partes: depois de ler a primeira, toque em &ldquo;Adicionar mais paradas&rdquo; e grave a próxima.</p>
         <Button icon="mic" onClick={comecar}>
           Começar a gravar
         </Button>

@@ -113,3 +113,33 @@ test("linha inexistente (ou de outro motorista): não encontrada", async ({ page
   await expect(page.getByRole("heading", { name: "Não encontrei essa página" })).toBeVisible();
   await expect(page.getByText("Conferir paradas")).toHaveCount(0);
 });
+
+test("adiciona mais paradas à lista (sem repetir) e respeita o limite", async ({ page }, info) => {
+  const proj = info.project.name;
+  const NOVA = { tipo: "entrega", cliente: "Padaria Teste", endereco: "Rua Oito, 8", cidade: "Lins", horarioDe: "", horarioAte: "", prioridade: false, observacao: "", trecho: "entrega padaria teste rua oito 8" };
+  let chamada = 0;
+  await page.route("**/api/extrair", (r) => r.fulfill({ json: { paradas: ++chamada === 1 ? LIDAS : [LIDAS[2], NOVA] } }));
+  await entrar(page, proj);
+
+  await page.goto("/linha/nova");
+  await page.getByRole("button", { name: "Colar ou digitar" }).click();
+  await page.getByLabel("Lista do dia").fill(TEXTO);
+  await page.getByRole("button", { name: "Ler a lista" }).click();
+  await expect(page.getByText("3 paradas")).toBeVisible();
+
+  await page.getByRole("button", { name: "Adicionar mais paradas" }).click();
+  const folha = page.getByRole("dialog", { name: "Adicionar mais paradas" });
+  await expect(folha.getByRole("button", { name: "Falar mais paradas" })).toBeVisible();
+  await expect(folha.getByRole("button", { name: "Foto ou prints" })).toBeVisible();
+  await page.waitForTimeout(400);
+  await foto(page, "adicionar-mais", proj);
+  await folha.getByRole("button", { name: "Colar ou digitar" }).click();
+  await folha.getByLabel("Mais paradas").fill("entrega loja modelo rua sete 45\nentrega padaria teste rua oito 8");
+  await folha.getByRole("button", { name: "Ler", exact: true }).click();
+
+  await expect(page.getByText("4 paradas")).toBeVisible();
+  await expect(page.getByText("Entraram 1 parada nova. 1 repetida ficou de fora.")).toBeVisible();
+  await expect(page.getByText("Padaria Teste")).toBeVisible();
+  expect(await cabe(page)).toBe(true);
+  await foto(page, "adicionou-mais", proj);
+});
