@@ -72,6 +72,11 @@
 - Verificado: lint, tipos, 92 Vitest, e2e chromium+webkit 360/390 (rota inteira: marcar, previsão, ordem, começar, feito, desfazer, sem sinal, recarregar, não deu, concluída); screenshot conferido.
 - NÃO verificado: Waze/Maps abrindo de verdade no celular, GPS real, PWA instalado (sem sinal real/Service Worker: a fila só cobre marcas, a página não abre sem rede), mapa com tiles reais, lista real do piloto.
 
+## Endurecimento + rota por estrada — 15/12/2026
+- Relatório de testes do app no ar: docs/_projeto/RELATORIO-TESTES-2026-12-15.md. Funções Vercel fixadas em gru1 (antes iad1, longe do banco); cabeçalhos de segurança + CSP enxuta; /design some só em produção; robots.txt.
+- "Calcular tempo pela estrada" (/linha/[id]): 1 chamada ao Geoapify Routing por ordem (créditos: 1 a cada 10 pontos, pela trava do dia), coordenadas lidas do banco; planejar() aceita trechos reais e volta ao aproximado se a ordem mudar. Não muda a ordem.
+- Verificado: lint, tipos, 96 Vitest. NÃO verificado: resposta real do Geoapify Routing (formato lido da documentação), custo real em créditos, e2e, celular.
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

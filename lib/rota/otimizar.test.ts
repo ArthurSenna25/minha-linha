@@ -83,3 +83,17 @@ describe("relógio", () => {
     expect(relogio(25 * 60 + 10)).toBe("01:10");
   });
 });
+
+describe("planejar com trechos reais por estrada", () => {
+  it("usa km e minutos informados no lugar da estimativa", () => {
+    const base = { lat: -21.67, lng: -49.75 };
+    const p = { id: "a", lat: -21.7, lng: -49.8, prioridade: false, janelaDe: null, janelaAte: null };
+    const plano = planejar([p], base, 480, base, [
+      { km: 10, min: 20 },
+      { km: 12, min: 30 },
+    ]);
+    expect(plano.km).toBe(22);
+    expect(plano.previsoes[0].chegadaMin).toBe(500);
+    expect(plano.voltaMin).toBe(500 + 5 + 30);
+  });
+});
