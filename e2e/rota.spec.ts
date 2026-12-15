@@ -74,7 +74,7 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   const card1 = page.locator("ol article").first();
   // Espera a página assentar (o mapa e a previsão mudam a altura) com a alça dentro da tela.
   await expect(async () => {
-    await card1.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await card1.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const x = (await alca.boundingBox())!;
     await page.waitForTimeout(150);
     const y = (await alca.boundingBox())!;
@@ -124,11 +124,19 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await expect(page.getByRole("link", { name: /Abrir no Waze/ })).toHaveAttribute("href", /^https:\/\/waze\.com\/ul\?ll=-?\d+\.\d+,-?\d+\.\d+&navigate=yes$/);
   await foto(page, "em-rota", proj);
   const atual = () => page.locator(".ml-card__address").first();
-  // Deixar para depois manda a parada para o fim; Exibir rota abre a lista (editável) e dá para voltar.
+  // "Pular, faço depois" manda a parada para o fim e dá para desfazer; "Ir agora" adianta uma das próximas.
   const antesAtual = await atual().innerText();
-  await page.getByRole("button", { name: "Deixar para depois" }).click();
-  await expect(page.getByText(/ficou para o fim/)).toBeVisible();
+  await page.getByRole("button", { name: "Pular, faço depois" }).click();
+  await expect(page.getByText(/foi para o fim da lista/)).toBeVisible();
   await expect(atual()).not.toHaveText(antesAtual);
+  await page.getByRole("button", { name: "Desfazer" }).click();
+  await expect(atual()).toHaveText(antesAtual);
+  const irAgora = page.getByRole("button", { name: /^Ir agora na parada/ }).first();
+  await expect(irAgora).toBeVisible();
+  await irAgora.click();
+  await expect(page.getByText(/^Agora: /)).toBeVisible();
+  await expect(atual()).not.toHaveText(antesAtual);
+  await foto(page, "em-rota-ir-agora", proj);
   await page.getByRole("link", { name: "Exibir rota" }).click();
   await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("button", { name: /^Mover a parada/ })).toHaveCount(3);

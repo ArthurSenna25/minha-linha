@@ -141,6 +141,13 @@
 - Linha azul (as duas telas): base → paradas na ordem da lista → base (`trajetoDoDia`).
 - Linha antiga do teste do Senna continua com o ponto errado gravado: refazer a linha (ou Editar a parada) busca de novo.
 
+## Pular / mudar a ordem mais simples (Senna, 15/12)
+- Pesquisa: Circuit ("Make next stop"), Routific ("Go here first" e re-tentativa mais tarde), Upper ("Go here" + pular e voltar). Padrão: na rota, 2 gestos só: **pular esta** e **ir agora em outra**, sempre com desfazer.
+- Em rota: "Deixar para depois" e "Refazer a ordem daqui" (links pequenos) saíram. Agora: botão grande **"Pular, faço depois"** (vai para o fim da lista) e, em cada uma das próximas 3, botão **"Ir agora"** (vira a atual, o resto não muda). Os dois mostram o **Desfazer** na barra de baixo (volta a ordem de antes). "Arrumar o que falta pelo caminho mais curto" ficou como link discreto (só com 3+ faltando).
+- Na linha: a alça "Mover" (botão quadrado que não fazia nada ao tocar) virou **pontinhos no canto do cartão** (sinal de arrastar); tocar nela explica "segure e arraste". "Editar" ocupa a largura toda e a folha da parada ganhou **"Fazer primeiro"** e **"Deixar para o fim"** (para quem não quer arrastar).
+- Segurança/infra: nenhuma action nova (tudo usa `reordenarAcao`, que confere o dono); só tela.
+- Não verificado: dedo real no celular; a linha azul no e2e (o canvas do mapa sai em branco na captura headless; a ordem do traço tem teste unitário).
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).
