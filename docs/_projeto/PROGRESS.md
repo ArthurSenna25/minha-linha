@@ -119,6 +119,14 @@
 - Segurança/LGPD/infra: nenhuma rota nova (usa `/api/extrair`, que já exige sessão, rate limit, tamanho e cota); áudio/foto continuam sem ser salvos; o rascunho local (nomes e endereços de terceiros no celular) é apagado ao salvar. Sem consulta nova no servidor.
 - Não verificado: microfone/câmera em celular real, leitura real da IA (e2e simula), prints reais da Rodonaves em sequência.
 
+## PR 6: Service worker (app abre sem sinal)
+- `public/sw.js` (sem biblioteca) + `public/offline.html` + `app/registrar-sw.tsx` (só em produção). Guarda no celular **só o que não é de nenhum motorista**: `/_next/static`, ícones, arquivos do mapa e os quadradinhos do mapa (só resposta 200, máx. 300; economiza cota do Geoapify). Páginas, RSC, `/api/*` e gravações **nunca** entram no cache: passam direto pela rede.
+- Sem sinal, abrir ou recarregar uma tela mostra "Sem sinal agora" (com a contagem de marcações guardadas, sem ler nome nem endereço) em vez da tela de erro do navegador; volta sozinha quando o sinal volta. As marcações continuam na fila local e saem ao voltar o "online".
+- Segurança/LGPD: como nenhuma página nem dado de usuário é guardado, não há o que vazar entre contas no mesmo celular nem o que limpar no "Sair". `sw.js` serve com `no-cache` (atualiza na hora); cache versionado (`ml-v1`) e limpo ao ativar. Não escreve nem lê cookies/sessão.
+- e2e: o service worker fica bloqueado nos testes (pegaria os pedidos antes do `page.route`); o `pwa.spec` liga de propósito e confere que só arquivos do app ficam guardados e que offline aparece o aviso.
+- **Backlog:** abrir a própria rota (paradas já carregadas) sem sinal exigiria cache de página por usuário + limpeza no "Sair" (dados de terceiros no cache); fica para decidir. Hoje: tela já aberta continua funcionando offline; ao recarregar sem sinal, aparece o aviso até o sinal voltar. Background Sync não existe no iPhone, por isso a fila continua em página.
+- Não verificado: iPhone/Android reais (instalado como app), comportamento em sinal intermitente de verdade.
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).
