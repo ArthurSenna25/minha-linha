@@ -9,7 +9,7 @@ import type { ParadaRota } from "@/lib/linha/linha";
 import { aplicarMarcas, assinarMarcas, juntarMarca, lerCru, lerMarcas, tirarPrimeiraMarca } from "@/lib/rota/fila-local";
 import { linkNavegacao, NOME_APP, type AppNavegacao } from "@/lib/rota/navegar";
 import { planejar, relogio } from "@/lib/rota/otimizar";
-import { paraPlano } from "@/lib/rota/plano";
+import { paraPlano, trajetoDoDia } from "@/lib/rota/plano";
 import { marcarAcao, otimizarAcao, reordenarAcao } from "../acoes";
 import { useAoVoltar } from "../ao-voltar";
 import { FecharDia } from "../fechar-dia";
@@ -142,10 +142,8 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
       ? []
       : [{ id: p.id, rotulo: String(numero(p)), nome: `Parada ${numero(p)}: ${p.endereco}`, lat: p.lat, lng: p.lng, estado: p.id === atual?.id ? ("atual" as const) : p.status === "feita" ? ("feita" as const) : p.status === "nao_deu" ? ("naodeu" as const) : ("pendente" as const) }],
   );
-  const trajeto: [number, number][] = [
-    ...(origem ? [origem] : []),
-    ...pendentes.filter((p) => p.lat != null && p.lng != null).map((p) => ({ lat: p.lat!, lng: p.lng! })),
-  ].map((x) => [x.lng, x.lat]);
+  // Linha do dia inteiro: base → 1 → 2 → … → base (as feitas também, para o desenho bater com os números).
+  const trajeto = trajetoDoDia(base, paradas);
 
   const coletasFaltando = pendentes.filter((p) => p.tipo === "coleta").length;
   const entregasFaltando = pendentes.length - coletasFaltando;

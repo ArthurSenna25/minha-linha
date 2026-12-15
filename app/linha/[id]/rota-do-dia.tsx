@@ -9,7 +9,7 @@ import type { Parada } from "@/lib/ia/esquema";
 import { Mapa, type Pino } from "@/components/mapa/mapa";
 import type { ParadaRota } from "@/lib/linha/linha";
 import { minutosDoRelogio, planejar, relogio, type Previsao } from "@/lib/rota/otimizar";
-import { paraPlano } from "@/lib/rota/plano";
+import { paraPlano, trajetoDoDia } from "@/lib/rota/plano";
 import type { Perna } from "@/lib/geo/estrada";
 import { calcularRotaAcao, editarParadaAcao, estradaAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
 import { useAoVoltar } from "./ao-voltar";
@@ -43,7 +43,7 @@ function resumo(p: ParadaRota): string {
 function situacao(p: ParadaRota): { status: StopStatus; duvida?: string } {
   if (p.status === "feita") return { status: "feita" };
   if (p.status === "nao_deu") return { status: "naodeu" };
-  if (p.lat == null) return { status: "duvidosa", duvida: "sem ponto no mapa" };
+  if (p.lat == null) return { status: "duvidosa", duvida: "não achei no mapa. Toque em Editar e confira a rua e a cidade" };
   if (p.qualidade === "aproximada") return { status: "duvidosa", duvida: "ponto aproximado" };
   return { status: "pendente" };
 }
@@ -119,7 +119,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
         const j = (await r.json()) as { achadas?: number; naoAchadas?: number; semCota?: boolean; erro?: string };
         if (!r.ok) setAviso(j.erro ?? "Não consegui achar os endereços agora.");
         else if (j.semCota) setAviso("A busca de endereços acabou por hoje. Toque em “Editar” nas paradas que faltam e confira o endereço.");
-        else if (j.naoAchadas) setAviso(`${j.naoAchadas} ${j.naoAchadas === 1 ? "endereço" : "endereços"} sem ponto: toque em “Editar” e confira o endereço.`);
+        else if (j.naoAchadas) setAviso(`Não achei ${j.naoAchadas} ${j.naoAchadas === 1 ? "endereço" : "endereços"} no mapa (marcados com “?”). Toque em “Editar” e confira a rua e a cidade.`);
         router.refresh();
       })
       .catch(() => setAviso("Sem conexão para achar os endereços agora. Tente de novo mais tarde."))
@@ -138,6 +138,8 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
       ),
     [paradas],
   );
+
+  const trajeto = useMemo(() => trajetoDoDia(base, paradas), [base, paradas]);
 
   async function gravar(id: string, lat: number, lng: number) {
     const r = await post("/api/ponto", { paradaId: id, lat, lng }).catch(() => null);
@@ -302,6 +304,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
             base={base}
             selecionado={selecionado}
             onSelecionar={setSelecionado}
+            trajeto={trajeto}
             altura={cheio ? "100%" : 240}
           />
           {cheio ? null : (

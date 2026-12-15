@@ -42,7 +42,7 @@ test("endereço sem ponto aparece em dúvida; ponto confirmado grava e sobrevive
   await criarLinha(page);
 
   await expect(page.getByText("0 no mapa")).toBeVisible();
-  await expect(page.getByText("Confirmar · sem ponto no mapa").first()).toBeVisible();
+  await expect(page.getByText("Confirmar · não achei no mapa").first()).toBeVisible();
   await expect(page.getByText("Powered by Geoapify")).toBeVisible();
   await foto(page, "linha-sem-pontos", proj);
 
