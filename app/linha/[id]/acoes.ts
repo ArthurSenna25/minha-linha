@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSessao } from "@/lib/auth";
 import { getDb } from "@/lib/db";
@@ -12,7 +13,7 @@ import { usuario } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { paradaSchema } from "@/lib/ia/esquema";
 import { editarParada, lerPontos } from "@/lib/linha/linha";
-import { iniciarRota, marcarParada } from "@/lib/rota/andamento";
+import { fecharDia, iniciarRota, marcarParada, reabrirDia } from "@/lib/rota/andamento";
 import { otimizarLinha, reordenarParadas, type ResumoOtimizacao } from "@/lib/rota/db";
 
 const idsSchema = z.object({ linhaId: z.uuid(), ids: z.array(z.uuid()).min(1).max(200) });
@@ -68,7 +69,10 @@ export async function marcarAcao(dados: unknown): Promise<{ ok: boolean }> {
   const v = marcaSchema.safeParse(dados);
   if (!sessao || !v.success) return { ok: false };
   try {
-    return { ok: await marcarParada(getDb(), sessao.user.id, v.data) };
+    const ok = await marcarParada(getDb(), sessao.user.id, v.data);
+    // A tela nova vem junto com a resposta: sem janela em que a marca já saiu da fila e a tela ainda mostra o dado velho.
+    if (ok) revalidatePath(`/linha/${v.data.linhaId}`, "layout");
+    return { ok };
   } catch (e) {
     console.error("[marcar] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false };
@@ -187,6 +191,31 @@ export async function editarParadaAcao(dados: unknown): Promise<{ ok: boolean }>
     return { ok: await editarParada(getDb(), sessao.user.id, v.data.paradaId, v.data.parada) };
   } catch (e) {
     console.error("[editar-parada] falha:", e instanceof Error ? e.message : "erro");
+    return { ok: false };
+  }
+}
+
+/** "Fechar o dia" e "Reabrir o dia": só mudam a situação da linha do próprio motorista. */
+export async function fecharDiaAcao(linhaId: unknown): Promise<{ ok: boolean }> {
+  const sessao = await getSessao();
+  const id = z.uuid().safeParse(linhaId);
+  if (!sessao || !id.success) return { ok: false };
+  try {
+    return { ok: await fecharDia(getDb(), sessao.user.id, id.data) };
+  } catch (e) {
+    console.error("[fechar-dia] falha:", e instanceof Error ? e.message : "erro");
+    return { ok: false };
+  }
+}
+
+export async function reabrirDiaAcao(linhaId: unknown): Promise<{ ok: boolean }> {
+  const sessao = await getSessao();
+  const id = z.uuid().safeParse(linhaId);
+  if (!sessao || !id.success) return { ok: false };
+  try {
+    return { ok: await reabrirDia(getDb(), sessao.user.id, id.data) };
+  } catch (e) {
+    console.error("[reabrir-dia] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false };
   }
 }

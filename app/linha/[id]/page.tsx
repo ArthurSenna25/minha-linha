@@ -6,8 +6,9 @@ import { Icon } from "@/components/ui";
 import { exigirSessao } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { lerAjustes } from "@/lib/geo/geocodificar";
-import { lerPontos } from "@/lib/linha/linha";
+import { dataDaLinha, dataPorExtenso, lerPontos } from "@/lib/linha/linha";
 import { statusDaLinha } from "@/lib/rota/andamento";
+import { DiaFinalizado } from "./dia-finalizado";
 import { RotaDoDia } from "./rota-do-dia";
 
 export const metadata: Metadata = { title: "Minha linha · Minha Linha" };
@@ -25,6 +26,10 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
   if (!paradas) notFound();
   const ajustes = await lerAjustes(db, user.id);
   const status = (await statusDaLinha(db, user.id, id)) ?? "rascunho";
+  if (status === "encerrada") {
+    const data = await dataDaLinha(db, user.id, id);
+    return <DiaFinalizado linhaId={id} paradas={paradas} dataExtenso={data ? dataPorExtenso(data) : ""} />;
+  }
   return (
     <>
       {salva ? (

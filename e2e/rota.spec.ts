@@ -185,7 +185,34 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await expect(page.locator("ol .ml-tag--naodeu")).toHaveText(/Não feita · Fechado/);
   await foto(page, "linha-com-feitas", proj);
 
-  // O Início agora leva direto para a linha.
+  // Fechar o dia: mostra o resumo e só fecha quando confirma; o dia vira "Finalizado" (consulta) e entra no histórico.
+  await page.getByRole("button", { name: "Continuar a rota" }).click();
+  await expect(page).toHaveURL(/\/rota$/);
+  await page.getByRole("button", { name: "Fechar o dia" }).first().click();
+  const folhaFechar = page.getByRole("dialog", { name: "Fechar o dia" });
+  await expect(folhaFechar.getByText("2 feitas · 1 não feita · 0 pendentes")).toBeVisible();
+  await expect(folhaFechar.getByText(/Fechado/)).toBeVisible();
+  await page.waitForTimeout(500); // a folha sobe com animação
+  await foto(page, "fechar-o-dia", proj);
+  await folhaFechar.getByRole("button", { name: "Fechar o dia" }).click();
+  await expect(page.getByRole("heading", { name: "Finalizado" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Mover/ })).toHaveCount(0);
+  await foto(page, "dia-finalizado", proj);
+
+  // Início: dia finalizado e histórico; a rota de um dia fechado só abre para consulta.
   await page.goto("/inicio");
-  await expect(page.getByRole("link", { name: "Ver minha linha" })).toBeVisible();
+  await expect(page.getByText("Dia finalizado")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Dias anteriores" })).toContainText("2 feitas · 1 não feita · 3 paradas");
+  await foto(page, "inicio-historico", proj);
+  await page.getByRole("region", { name: "Dias anteriores" }).getByRole("link").first().click();
+  await expect(page.getByRole("heading", { name: "Finalizado" })).toBeVisible();
+
+  // Reabrir volta para a rota, sem perder as marcas.
+  await page.getByRole("button", { name: "Reabrir o dia" }).click();
+  await expect(page).toHaveURL(/\/rota$/);
+  await expect(page.getByRole("heading", { name: "Linha concluída" })).toBeVisible();
+
+  // O Início agora leva direto para a rota.
+  await page.goto("/inicio");
+  await expect(page.getByRole("link", { name: "Continuar a rota" })).toBeVisible();
 });

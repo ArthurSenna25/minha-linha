@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Button } from "@/components/ui";
 import { exigirSessao } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { linhaDeHoje } from "@/lib/linha/linha";
+import { dataPorExtenso, diasFechados, linhaDeHoje } from "@/lib/linha/linha";
 import { sair } from "../entrar/acoes";
 
 export const metadata: Metadata = { title: "Início · Minha Linha" };
@@ -15,7 +15,8 @@ const botao = (variante: "primary" | "secondary") => `ml-btn ml-btn--${variante}
 async function Painel() {
   const { user } = await exigirSessao();
   const primeiroNome = user.name.split(" ")[0];
-  const hoje = await linhaDeHoje(getDb(), user.id);
+  const db = getDb();
+  const [hoje, historico] = await Promise.all([linhaDeHoje(db, user.id), diasFechados(db, user.id)]);
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-metrica">Olá, {primeiroNome}</h1>
@@ -24,6 +25,7 @@ async function Painel() {
           <p className="text-corpo">
             Sua linha de hoje tem <strong>{hoje.total} {hoje.total === 1 ? "parada" : "paradas"}</strong>.
           </p>
+          {hoje.status === "encerrada" ? <p className="ml-tag ml-tag--feita">Dia finalizado</p> : null}
           {hoje.status === "em_rota" ? (
             <Link href={`/linha/${hoje.id}/rota`} className={botao("primary")}>
               <span className="ml-btn__label">Continuar a rota</span>
@@ -41,6 +43,23 @@ async function Painel() {
           <span className="ml-btn__label">Montar minha linha</span>
         </Link>
       )}
+      {historico.length ? (
+        <section aria-label="Dias anteriores" className="flex flex-col gap-2">
+          <h2 className="text-rotulo text-ink-muted">Dias anteriores</h2>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {historico.map((d) => (
+              <li key={d.id}>
+                <Link href={`/linha/${d.id}`} className="flex min-h-14 flex-col justify-center rounded-lg border-2 border-border px-4 py-2 no-underline">
+                  <span className="block text-corpo-forte first-letter:uppercase">{dataPorExtenso(d.data)}</span>
+                  <span className="text-apoio text-ink-muted">
+                    {d.feitas} {d.feitas === 1 ? "feita" : "feitas"} · {d.naoFeitas} {d.naoFeitas === 1 ? "não feita" : "não feitas"} · {d.total} {d.total === 1 ? "parada" : "paradas"}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

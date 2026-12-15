@@ -103,6 +103,15 @@
 - Segurança/infra: nenhuma action nova; só textos, ordem de telas e atualização de dados; sem consulta nova pesada.
 - e2e (4 navegadores juntos) passou; as oscilações antigas do "sem sinal" eram duas: clique no mesmo instante do corte de sinal e atualização do Next ainda em curso; o teste agora espera.
 
+## Feedback do motorista (15/12/2026) — PR 4: Fechar o dia + histórico
+- Botão fixo "Fechar o dia" (no alto da tela Em rota, na barra da linha e na tela "Linha concluída"): abre o resumo (feitas, não feitas com o motivo, pendentes) e só fecha quando o motorista confirma. O app **não fecha mais sozinho** quando acaba a última parada.
+- Dia fechado vira "Finalizado": tela só de consulta (cada parada com o resultado), "Reabrir o dia" volta para a rota. Tela Em rota de um dia fechado redireciona para a consulta. Marca atrasada vinda da fila do celular entra, mas o dia continua fechado.
+- Início: aviso "Dia finalizado" e lista "Dias anteriores" (últimos 14 dias fechados, com as contas); cada um abre a consulta.
+- Eventos novos no banco: `dia_fechado` (com a contagem) e `dia_reaberto`. Sem tabela nem coluna nova.
+- **Bug real corrigido (achado pelo e2e):** a marca saía da fila do celular antes da tela atualizar e, se a atualização demorasse/falhasse, a parada voltava a aparecer pendente. Agora `marcarAcao` revalida a rota na própria resposta (tela nova vem junto).
+- Segurança/LGPD/infra: `fecharDia`/`reabrirDia` conferem o dono no UPDATE (where usuario_id) e usam id validado com zod (uuid); sem dado novo de terceiros; histórico limitado a 14 dias por consulta (máx. 60) e só do próprio usuário; o resumo mostra só endereço/cliente já salvos e o motivo (texto curto, zod máx. 60). Custo: 2 consultas pequenas no Início (uma lista + uma contagem agrupada), sem N+1; revalidar a rota a cada marca troca o `router.refresh` separado por 1 render só.
+- Não verificado: celular real, produção, dia com muitas paradas (90) fechando no 4G.
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).
