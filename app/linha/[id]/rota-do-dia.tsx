@@ -13,6 +13,7 @@ import { paraPlano } from "@/lib/rota/plano";
 import type { Perna } from "@/lib/geo/estrada";
 import { calcularRotaAcao, editarParadaAcao, estradaAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
 import { useAoVoltar } from "./ao-voltar";
+import { FecharDia } from "./fechar-dia";
 import { useArrastar } from "./arrastar";
 import { Saida } from "./saida";
 
@@ -403,11 +404,12 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-line-subtle bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto flex max-w-md flex-col gap-1">
-          {status === "em_rota" || status === "encerrada" || calculada ? (
+          {status === "em_rota" || calculada ? (
             <>
               <Button variant="primary" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
-                {status === "em_rota" ? "Continuar a rota" : status === "encerrada" ? "Ver a rota" : "Começar a rota"}
+                {status === "em_rota" ? "Continuar a rota" : "Começar a rota"}
               </Button>
+              {status === "em_rota" ? <FecharDia linhaId={linhaId} paradas={paradas} /> : null}
               {status === "rascunho" || status === "montada" ? (
                 <Button variant="text" className="self-center" loading={calculando} loadingLabel="Calculando…" onClick={() => void calcular()}>
                   Calcular de novo

@@ -12,6 +12,7 @@ import { planejar, relogio } from "@/lib/rota/otimizar";
 import { paraPlano } from "@/lib/rota/plano";
 import { marcarAcao, otimizarAcao, reordenarAcao } from "../acoes";
 import { useAoVoltar } from "../ao-voltar";
+import { FecharDia } from "../fechar-dia";
 
 const MOTIVOS = ["Cliente ausente", "Fechado", "Endereço errado", "Recusou", "Sem tempo", "Outro motivo"];
 const DESFAZER_MS = 8000;
@@ -64,18 +65,15 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
     // Sem sinal não adianta tentar: o pedido falha e o Next ainda recarrega a página. A fila espera o "online".
     if (enviando.current || !navigator.onLine) return;
     enviando.current = true;
-    let mandou = false;
     for (let guarda = 0; guarda < 200; guarda++) {
       const primeira = lerMarcas(lerCru(linhaId))[0];
       if (!primeira) break;
       const r = await marcarAcao({ linhaId, ...primeira }).catch(() => ({ ok: false }));
       if (!r.ok) break;
       tirarPrimeiraMarca(linhaId);
-      mandou = true;
     }
     enviando.current = false;
-    if (mandou) router.refresh();
-  }, [linhaId, router]);
+  }, [linhaId]);
 
   useEffect(() => {
     void enviar();
@@ -169,10 +167,11 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
             Desfazer a última marca
           </Button>
         ) : null}
+        <FecharDia linhaId={linhaId} paradas={paradas} variante="primary" />
         <Link href={`/linha/${linhaId}`} prefetch={false} className="ml-btn ml-btn--secondary no-underline">
           <span className="ml-btn__label">Exibir rota</span>
         </Link>
-        <Link href="/inicio" className="ml-btn ml-btn--primary no-underline">
+        <Link href="/inicio" className="ml-btn ml-btn--secondary no-underline">
           <span className="ml-btn__label">Voltar ao início</span>
         </Link>
       </div>
@@ -186,9 +185,12 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="flex flex-col gap-3 px-4 pt-4">
-        <Link href={`/linha/${linhaId}`} prefetch={false} className="inline-flex min-h-12 items-center self-start text-corpo font-semibold underline underline-offset-4">
-          Exibir rota
-        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <Link href={`/linha/${linhaId}`} prefetch={false} className="inline-flex min-h-12 items-center text-corpo font-semibold underline underline-offset-4">
+            Exibir rota
+          </Link>
+          <FecharDia linhaId={linhaId} paradas={paradas} />
+        </div>
         <DayProgress done={concluidas.length} total={paradas.length} coletasFaltando={coletasFaltando} entregasFaltando={entregasFaltando} />
         {!online || fila.length ? <OfflineBanner /> : null}
       </div>

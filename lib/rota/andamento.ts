@@ -21,7 +21,10 @@ export async function iniciarRota(db: BancoPg, usuarioId: string, linhaId: strin
   return !!dono;
 }
 
-/** Marca (ou desfaz) uma parada. Quando não sobra pendente a linha se encerra; desfazer reabre. */
+/**
+ * Marca (ou desfaz) uma parada. Nunca fecha o dia sozinho: quem fecha é o motorista ("Fechar o dia").
+ * Marca de um dia já fechado (vinda da fila do celular) entra, mas o dia continua fechado.
+ */
 export async function marcarParada(
   db: BancoPg,
   usuarioId: string,
@@ -29,7 +32,7 @@ export async function marcarParada(
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [l] = await tx
-      .select({ id: linha.id })
+      .select({ id: linha.id, status: linha.status })
       .from(linha)
       .where(and(eq(linha.id, dados.linhaId), eq(linha.usuarioId, usuarioId)))
       .for("update");
@@ -51,15 +54,8 @@ export async function marcarParada(
       tipo: feita ? dados.situacao : "desfeita",
       payload: dados.motivo ? { motivo: dados.motivo } : null,
     });
-    const [pend] = await tx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(parada)
-      .where(and(eq(parada.linhaId, l.id), eq(parada.status, "pendente")));
-    const acabou = Number(pend.n) === 0;
-    await tx
-      .update(linha)
-      .set(acabou ? { status: "encerrada", encerradaEm: new Date() } : { status: "em_rota", encerradaEm: null })
-      .where(eq(linha.id, l.id));
+    // Marcar parada é sinal de que a rota está andando (mesmo que não tenham apertado "Começar").
+    if (l.status === "rascunho" || l.status === "montada") await tx.update(linha).set({ status: "em_rota" }).where(eq(linha.id, l.id));
     return true;
   });
 }
@@ -70,4 +66,39 @@ export async function statusDaLinha(db: BancoPg, usuarioId: string, linhaId: str
     .from(linha)
     .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)));
   return l?.status ?? null;
+}
+
+/** "Fechar o dia": o dia vira "Finalizado" (some do "em rota", fica no histórico). Só do dono. */
+export async function fecharDia(db: BancoPg, usuarioId: string, linhaId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const r = await tx
+      .update(linha)
+      .set({ status: "encerrada", encerradaEm: new Date() })
+      .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId), sql`${linha.status} <> 'encerrada'`))
+      .returning({ id: linha.id });
+    if (!r.length) {
+      // Já estava fechado também é "ok" para o dono.
+      const [dono] = await tx.select({ id: linha.id }).from(linha).where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)));
+      return !!dono;
+    }
+    const cont = await tx
+      .select({ status: parada.status, n: sql<number>`count(*)::int` })
+      .from(parada)
+      .where(eq(parada.linhaId, linhaId))
+      .groupBy(parada.status);
+    await tx.insert(evento).values({ linhaId, tipo: "dia_fechado", payload: Object.fromEntries(cont.map((c) => [c.status, Number(c.n)])) });
+    return true;
+  });
+}
+
+/** Reabrir um dia finalizado (por exemplo, para mexer em uma parada que esqueceram). */
+export async function reabrirDia(db: BancoPg, usuarioId: string, linhaId: string): Promise<boolean> {
+  const r = await db
+    .update(linha)
+    .set({ status: "em_rota", encerradaEm: null })
+    .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId), eq(linha.status, "encerrada")))
+    .returning({ id: linha.id });
+  if (r.length) await db.insert(evento).values({ linhaId, tipo: "dia_reaberto" });
+  const [dono] = await db.select({ id: linha.id }).from(linha).where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)));
+  return !!dono;
 }

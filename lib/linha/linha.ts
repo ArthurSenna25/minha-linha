@@ -194,3 +194,45 @@ export async function editarParada(db: BancoPg, usuarioId: string, paradaId: str
     return true;
   });
 }
+
+export interface DiaFechado {
+  id: string;
+  /** AAAA-MM-DD (Brasília). */
+  data: string;
+  total: number;
+  feitas: number;
+  naoFeitas: number;
+}
+
+/** Dias que o motorista fechou (do mais novo para o mais antigo), para a consulta de histórico. */
+export async function diasFechados(db: BancoPg, usuarioId: string, limite = 14): Promise<DiaFechado[]> {
+  const linhas = await db
+    .select({ id: linha.id, data: linha.data })
+    .from(linha)
+    .where(and(eq(linha.usuarioId, usuarioId), eq(linha.status, "encerrada")))
+    .orderBy(desc(linha.data), desc(linha.criadaEm))
+    .limit(Math.min(Math.max(limite, 1), 60));
+  if (!linhas.length) return [];
+  const cont = await db
+    .select({ linhaId: parada.linhaId, status: parada.status, n: count() })
+    .from(parada)
+    .where(sql`${parada.linhaId} in (${sql.join(linhas.map((l) => sql`${l.id}`), sql`, `)})`)
+    .groupBy(parada.linhaId, parada.status);
+  return linhas.map((l) => {
+    const meus = cont.filter((c) => c.linhaId === l.id);
+    const n = (st: string) => Number(meus.find((c) => c.status === st)?.n ?? 0);
+    return { id: l.id, data: l.data, total: meus.reduce((a, c) => a + Number(c.n), 0), feitas: n("feita"), naoFeitas: n("nao_deu") };
+  });
+}
+
+/** Data (AAAA-MM-DD) da linha do dono; null se não for dele. */
+export async function dataDaLinha(db: BancoPg, usuarioId: string, linhaId: string): Promise<string | null> {
+  const [l] = await db.select({ data: linha.data }).from(linha).where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)));
+  return l?.data ?? null;
+}
+
+/** "segunda-feira, 15 de dezembro" a partir de AAAA-MM-DD (sem mexer com fuso). */
+export function dataPorExtenso(data: string): string {
+  const [a, m, d] = data.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d, 12)).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+}
