@@ -120,23 +120,38 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await expect(page.getByRole("link", { name: /Abrir no Waze/ })).toHaveAttribute("href", /^https:\/\/waze\.com\/ul\?ll=-?\d+\.\d+,-?\d+\.\d+&navigate=yes$/);
   await foto(page, "em-rota", proj);
   const atual = () => page.locator(".ml-card__address").first();
+  // Deixar para depois manda a parada para o fim; Exibir rota abre a lista (editável) e dá para voltar.
+  const antesAtual = await atual().innerText();
+  await page.getByRole("button", { name: "Deixar para depois" }).click();
+  await expect(page.getByText(/ficou para o fim/)).toBeVisible();
+  await expect(atual()).not.toHaveText(antesAtual);
+  await page.getByRole("link", { name: "Exibir rota" }).click();
+  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("button", { name: /^Mover a parada/ })).toHaveCount(3);
+  await page.getByRole("button", { name: "Continuar a rota" }).click();
+  await expect(page).toHaveURL(/\/rota$/);
+  await expect(page.getByText("0 de 3")).toBeVisible();
+
   const primeiraParada = await atual().innerText();
 
   // Feito avança e dá 8 s para desfazer; desfazer volta para a mesma parada.
-  await page.getByRole("button", { name: "Feito" }).click();
+  await page.getByRole("button", { name: "Feita", exact: true }).click();
   await expect(page.getByText("1 de 3")).toBeVisible();
-  await expect(atual()).not.toHaveText(primeiraParada);
-  await foto(page, "em-rota-feito", proj);
+  // O aviso de desfazer dura 8 s: clica logo (a foto da tela vem depois, de outra marca).
   await page.getByRole("button", { name: "Desfazer" }).first().click();
   await expect(page.getByText("0 de 3")).toBeVisible();
   await expect(atual()).toHaveText(primeiraParada);
 
   // Espera as gravações anteriores terminarem: cortar o sinal no meio delas deixa a tela esperando.
   await page.waitForLoadState("networkidle");
+  // O Next ainda pode estar atualizando a tela ao fundo; se o sinal cai nesse instante ele recarrega a página (sem service worker, vira a tela de "sem internet").
+  await page.waitForTimeout(2500);
 
   // Sem sinal: a marca fica guardada, a tela avança, e ao voltar o sinal vai para o banco.
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Feito" }).click({ noWaitAfter: true }) /* a ação pendente sem sinal não pode segurar o clique */;
+  // Deixa o navegador assentar o "sem sinal" antes do clique (clicar no mesmo instante trava o teste, não o app).
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+  await page.getByRole("button", { name: "Feita", exact: true }).click({ noWaitAfter: true }) /* a ação pendente sem sinal não pode segurar o clique */;
   await expect(page.getByText("1 de 3")).toBeVisible();
   await expect(page.getByText(/Sem sinal/)).toBeVisible();
   await foto(page, "em-rota-sem-sinal", proj);
@@ -149,20 +164,26 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await page.reload();
   await expect(page.getByText("1 de 3")).toBeVisible();
 
-  // "Não deu" pede o motivo.
+  // "Não feita" pede o motivo.
   // Logo depois de recarregar a tela pode ainda estar acordando: tenta de novo até a folha abrir.
   await expect(async () => {
-    await page.getByRole("button", { name: "Não deu" }).click();
-    await expect(page.getByRole("dialog", { name: "Por que não deu?" })).toBeVisible({ timeout: 1500 });
+    await page.getByRole("button", { name: "Não feita" }).click();
+    await expect(page.getByRole("dialog", { name: "Por que não foi feita?" })).toBeVisible({ timeout: 1500 });
   }).toPass();
   await foto(page, "em-rota-motivo", proj);
   await page.getByRole("button", { name: "Fechado" }).click();
   await expect(page.getByText("2 de 3")).toBeVisible();
 
-  await page.getByRole("button", { name: "Feito" }).click();
+  await page.getByRole("button", { name: "Feita", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Linha concluída" })).toBeVisible();
   await expect(page.getByText("Fechado")).toBeVisible();
   await foto(page, "em-rota-concluida", proj);
+
+  // A lista mostra o que foi feito e o que não foi (com o motivo).
+  await page.getByRole("link", { name: "Exibir rota" }).click();
+  await expect(page.locator("ol .ml-tag--feita")).toHaveCount(2);
+  await expect(page.locator("ol .ml-tag--naodeu")).toHaveText(/Não feita · Fechado/);
+  await foto(page, "linha-com-feitas", proj);
 
   // O Início agora leva direto para a linha.
   await page.goto("/inicio");

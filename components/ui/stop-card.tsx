@@ -13,7 +13,7 @@ export interface StopCardProps {
   cidade: string;
   cliente?: string;
   obs?: string;
-  /** Motivo do "Não deu". */
+  /** Motivo de a parada não ter sido feita. */
   motivo?: string;
   /** O que precisa confirmar (status duvidosa). */
   duvida?: string;
@@ -41,14 +41,14 @@ export function StopCard({
     tag = (
       <p className="ml-tag ml-tag--feita">
         <Icon name="check" size={20} />
-        Feito
+        Feita
       </p>
     );
   if (status === "naodeu")
     tag = (
       <p className="ml-tag ml-tag--naodeu">
         <Icon name="x" size={20} />
-        {"Não deu" + (motivo ? ` · ${motivo}` : "")}
+        {"Não feita" + (motivo ? ` · ${motivo}` : "")}
       </p>
     );
   if (status === "duvidosa")

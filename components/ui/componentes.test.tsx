@@ -25,7 +25,7 @@ describe("regras puras", () => {
     expect(trechoConcluido("duvidosa")).toBe(false);
   });
   it("nó tem rótulo em palavras", () => {
-    expect(rotuloDoNo(3, "naodeu")).toBe("Parada 3, não deu");
+    expect(rotuloDoNo(3, "naodeu")).toBe("Parada 3, não feita");
   });
   it("gera id de campo com acento", () => {
     expect(idDoCampo("Endereço da parada")).toBe("ml-f-endereço-da-parada");
@@ -68,13 +68,13 @@ describe("StopCard", () => {
     expect(out).toContain("ml-chip--lg");
   });
   it("não deu mostra palavra e motivo", () => {
-    expect(html(<StopCard {...base} status="naodeu" motivo="Fechado" />)).toContain("Não deu · Fechado");
+    expect(html(<StopCard {...base} status="naodeu" motivo="Fechado" />)).toContain("Não feita · Fechado");
   });
   it("duvidosa pede confirmação", () => {
     expect(html(<StopCard {...base} status="duvidosa" duvida="Número" />)).toContain("Confirmar · Número");
   });
-  it("feita mostra 'Feito'", () => {
-    expect(html(<StopCard {...base} status="feita" />)).toContain("Feito");
+  it("feita mostra 'Feita'", () => {
+    expect(html(<StopCard {...base} status="feita" />)).toContain("Feita");
   });
 });
 

@@ -7,7 +7,7 @@ const STATUS_ROTULO: Record<StopStatus, string> = {
   pendente: "pendente",
   atual: "atual",
   feita: "feita",
-  naodeu: "não deu",
+  naodeu: "não feita",
   duvidosa: "confirmar",
 };
 
