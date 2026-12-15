@@ -1,14 +1,13 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button, Icon, TextField } from "@/components/ui";
 import { paradaVazia, type Parada } from "@/lib/ia/esquema";
 import { Conferencia } from "../conferencia";
 import { Gravador } from "./gravador";
-import { prepararFoto } from "./midia";
+import { LerFotos, MAX_FOTOS } from "./fotos";
 
 export const CHAVE_NOVA = "ml:rascunho:nova";
-const MAX_FOTOS = 3;
 
 type Modo = "escolher" | "colar" | "gravar" | "foto";
 type Etapa = { k: Modo } | { k: "lendo"; de: Modo } | { k: "conferir"; paradas: Parada[] };
@@ -28,10 +27,7 @@ function Alerta({ texto }: { texto: string }) {
 export function MontarLinha() {
   const [etapa, setEtapa] = useState<Etapa>({ k: "escolher" });
   const [texto, setTexto] = useState("");
-  const [fotos, setFotos] = useState<{ blob: Blob; url: string }[]>([]);
   const [erro, setErro] = useState("");
-  const camera = useRef<HTMLInputElement>(null);
-  const galeria = useRef<HTMLInputElement>(null);
 
   const local = useSyncExternalStore(nada, () => localStorage.getItem(CHAVE_NOVA), () => null);
   let rascunho: Parada[] | null = null;
@@ -67,29 +63,6 @@ export function MontarLinha() {
     }
   }
 
-  async function adicionarFotos(lista: FileList | null) {
-    if (!lista?.length) return;
-    setErro("");
-    try {
-      const novas = await Promise.all(
-        Array.from(lista)
-          .slice(0, MAX_FOTOS - fotos.length)
-          .map(async (f) => {
-            const blob = await prepararFoto(f);
-            return { blob, url: URL.createObjectURL(blob) };
-          }),
-      );
-      setFotos((a) => [...a, ...novas].slice(0, MAX_FOTOS));
-    } catch {
-      setErro("Não consegui abrir essa foto. Tente tirar de novo.");
-    }
-  }
-
-  function tirarFoto(i: number) {
-    URL.revokeObjectURL(fotos[i].url);
-    setFotos(fotos.filter((_, j) => j !== i));
-  }
-
   if (etapa.k === "conferir") return <Conferencia inicial={etapa.paradas} chaveLocal={CHAVE_NOVA} />;
 
   if (etapa.k === "lendo")
@@ -120,7 +93,7 @@ export function MontarLinha() {
           {etapa.k === "escolher" && "Como veio a lista de hoje?"}
           {etapa.k === "colar" && "Cole a mensagem ou digite a lista."}
           {etapa.k === "gravar" && "Grave a lista falando."}
-          {etapa.k === "foto" && `Foto do papel: enquadre a lista inteira. Até ${MAX_FOTOS} fotos.`}
+          {etapa.k === "foto" && `Prints da galeria ou foto do papel: até ${MAX_FOTOS} de uma vez.`}
         </p>
       </header>
 
@@ -203,43 +176,7 @@ export function MontarLinha() {
 
       {etapa.k === "foto" ? (
         <>
-          <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void adicionarFotos(e.target.files)} />
-          <input ref={galeria} type="file" accept="image/*" multiple hidden onChange={(e) => void adicionarFotos(e.target.files)} />
-          {fotos.length ? (
-            <ul className="grid grid-cols-3 gap-3" aria-label="Fotos escolhidas">
-              {fotos.map((f, i) => (
-                <li key={f.url} className="flex flex-col gap-1">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- blob local, sem otimização */}
-                  <img src={f.url} alt={`Foto ${i + 1} da lista`} className="aspect-[3/4] w-full rounded-md border-2 border-line object-cover" />
-                  <Button variant="text" onClick={() => tirarFoto(i)}>
-                    Tirar
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {fotos.length < MAX_FOTOS ? (
-            <div className="flex flex-col gap-3">
-              <Button variant={fotos.length ? "secondary" : "primary"} icon="camera" onClick={() => camera.current?.click()}>
-                {fotos.length ? "Tirar outra foto" : "Tirar foto"}
-              </Button>
-              <Button variant="secondary" onClick={() => galeria.current?.click()}>
-                Escolher da galeria
-              </Button>
-            </div>
-          ) : null}
-          {fotos.length ? (
-            <Button
-              icon="check"
-              onClick={() => {
-                const f = new FormData();
-                fotos.forEach((x, i) => f.append("foto", x.blob, `foto-${i + 1}.jpg`));
-                void ler("foto", f);
-              }}
-            >
-              {fotos.length === 1 ? "Ler a foto" : "Ler as fotos"}
-            </Button>
-          ) : null}
+          <LerFotos onPronto={conferir} />
           {voltar}
         </>
       ) : null}

@@ -11,13 +11,21 @@ import { lerPedido, MENSAGENS_IA } from "@/lib/ia/pedido";
 
 export const maxDuration = 60;
 
-const LIMITE_POR_USUARIO = { max: 15, janelaSeg: 60 * 60 } as const;
+// Foto: 1 leitura por print (até 10 por lista), então 40 por hora cobre 3 listas com folga.
+const LIMITE_POR_USUARIO = { max: 40, janelaSeg: 60 * 60 } as const;
 
 const erro = (status: number, mensagem: string, manual = false) =>
   Response.json({ erro: mensagem, manual }, { status });
 
 export async function POST(request: Request) {
-  const sessao = await getSessao();
+  let sessao: Awaited<ReturnType<typeof getSessao>>;
+  try {
+    sessao = await getSessao();
+  } catch (e) {
+    // Banco ocupado/fora: dizer isso, não "não consegui ler a lista" (a lista nem foi lida).
+    console.error("[extrair] sessão falhou:", e instanceof Error ? e.message : "erro");
+    return erro(503, MENSAGENS_IA.ocupado);
+  }
   if (!sessao) return erro(401, MENSAGENS_IA.sessao);
   const usuarioId = sessao.user.id;
 

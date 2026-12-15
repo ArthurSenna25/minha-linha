@@ -20,6 +20,7 @@ export const MENSAGENS_IA = {
   formato: "Não consegui abrir esse arquivo. Tente de novo pelo botão do app.",
   limite: (min: number) => `Muitas leituras seguidas. Espere ${min} min ou digite as paradas.`,
   cota: "A leitura automática acabou por hoje. Digite as paradas: o que você mandou continua aqui.",
+  ocupado: "O servidor está ocupado agora. Tente de novo em instantes.",
   falha: "Não consegui ler a lista agora. Tente de novo ou digite as paradas.",
 } as const;
 
