@@ -27,7 +27,7 @@ interface Props {
   /** Trajeto desenhado (lng, lat). */
   trajeto?: [number, number][];
   className?: string;
-  altura?: number;
+  altura?: number | string;
 }
 
 const FONTE = "linha";
@@ -148,6 +148,15 @@ export function Mapa({ pinos, base, selecionado, onSelecionar, onToque, dica, tr
     // só quando muda a seleção
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selecionado, pronto]);
+
+  // Tela cheia / girar o celular: o mapa acompanha o tamanho da caixa.
+  useEffect(() => {
+    const el = caixa.current;
+    if (!pronto || !el || typeof ResizeObserver === "undefined") return;
+    const o = new ResizeObserver(() => mapa.current?.resize());
+    o.observe(el);
+    return () => o.disconnect();
+  }, [pronto]);
 
   useEffect(() => {
     const c = mapa.current?.getCanvas();

@@ -3,16 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Button, StopCard, type StopStatus } from "@/components/ui";
+import { BottomSheet, Button, Icon, StopCard, type StopStatus } from "@/components/ui";
+import { EditarParada } from "@/app/linha/editar-parada";
+import type { Parada } from "@/lib/ia/esquema";
 import { Mapa, type Pino } from "@/components/mapa/mapa";
 import type { ParadaRota } from "@/lib/linha/linha";
 import { minutosDoRelogio, planejar, relogio, type Previsao } from "@/lib/rota/otimizar";
 import { paraPlano } from "@/lib/rota/plano";
 import type { Perna } from "@/lib/geo/estrada";
-import { calcularRotaAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
+import { calcularRotaAcao, editarParadaAcao, estradaAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
+import { useArrastar } from "./arrastar";
 import { Saida } from "./saida";
 
 const SAIDA_PADRAO = "08:00";
+const ESPERA_ESTRADA_MS = 1800; // depois de mexer na ordem, espera o motorista parar de arrastar
 const CHAVE_SAIDA = "ml:saida";
 
 interface Props {
@@ -20,6 +24,8 @@ interface Props {
   paradas: ParadaRota[];
   base: { lat: number; lng: number; endereco: string } | null;
   status: "rascunho" | "montada" | "em_rota" | "encerrada";
+  /** Veio da conferência: ao abrir, já calcula a rota. */
+  calcularAoAbrir?: boolean;
 }
 
 function resumo(p: ParadaRota): string {
@@ -43,7 +49,7 @@ const post = (url: string, corpo: unknown) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
 
 /** A linha do dia: mapa no alto, paradas embaixo; o motorista confirma ou move o ponto de cada uma. */
-export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props) {
+export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcularAoAbrir = false }: Props) {
   const router = useRouter();
   // A ordem mudada na tela vale só para os dados do servidor em que foi feita; quando chegam novos, vale o banco.
   const [local, setOrdemLocal] = useState<{ de: ParadaRota[]; ids: string[] } | null>(null);
@@ -70,8 +76,27 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
   const [marcando, setMarcando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [achando, setAchando] = useState(false);
+  const [cheio, setCheio] = useState(false);
+  const [calculada, setCalculada] = useState(false);
+  // Terminou de achar os endereços (ou não havia o que achar): só então vale o cálculo automático.
+  const [geoFeita, setGeoFeita] = useState(() => !doServidor.some((p) => p.lat == null && p.endereco));
+  const [editando, setEditando] = useState<string | null>(null);
   const tentou = useRef(false);
+  const autoFeito = useRef(false);
   const mapaRef = useRef<HTMLDivElement>(null);
+
+  // Tela cheia do mapa: Esc fecha e a página de trás não rola.
+  useEffect(() => {
+    if (!cheio) return;
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && setCheio(false);
+    document.addEventListener("keydown", tecla);
+    return () => {
+      document.body.style.overflow = antes;
+      document.removeEventListener("keydown", tecla);
+    };
+  }, [cheio]);
 
   // Marcando o ponto: leva o mapa para a tela (o botão fica lá embaixo, na lista).
   useEffect(() => {
@@ -95,7 +120,10 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
         router.refresh();
       })
       .catch(() => setAviso("Sem conexão para achar os endereços agora. Tente de novo mais tarde."))
-      .finally(() => setAchando(false));
+      .finally(() => {
+        setAchando(false);
+        setGeoFeita(true);
+      });
   }, [linhaId, semPonto.length, router]);
 
   const pinos: Pino[] = useMemo(
@@ -130,9 +158,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
     if (minutosDoRelogio(v) != null) localStorage.setItem(CHAVE_SAIDA, v);
   }
 
-  async function mover(i: number, delta: -1 | 1) {
-    const ids = paradas.map((p) => p.id);
-    [ids[i], ids[i + delta]] = [ids[i + delta], ids[i]];
+  async function reordenar(ids: string[]) {
     setOrdemLocal({ de: doServidor, ids });
     const r = await reordenarAcao({ linhaId, ids }).catch(() => ({ ok: false }));
     if (!r.ok) {
@@ -140,6 +166,32 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
       setOrdemLocal(null);
     } else router.refresh();
   }
+
+  const { lista, alca, estiloDoItem, arrastando, anuncio } = useArrastar({ ids: paradas.map((p) => p.id), onSoltar: (ids) => void reordenar(ids) });
+
+  // Depois de mexer na ordem de uma rota já calculada, busca o tempo real da ordem nova (sem pressa e sem repetir).
+  const falhouEstrada = useRef("");
+  useEffect(() => {
+    if (!calculada || !base || pernasReais || arrastando != null || paraOPlano.length === 0) return;
+    if (falhouEstrada.current === chaveOrdem) return;
+    const ids = paraOPlano.map((p) => p.id);
+    let vivo = true;
+    const t = setTimeout(() => {
+      estradaAcao({ linhaId, ids })
+        .then((r) => {
+          if (!vivo) return;
+          if (r.ok) setEstrada({ chave: `${base.lat},${base.lng}|${r.ids.join(",")}`, pernas: r.pernas });
+          else falhouEstrada.current = chaveOrdem;
+        })
+        .catch(() => {
+          falhouEstrada.current = chaveOrdem;
+        });
+    }, ESPERA_ESTRADA_MS);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
+  }, [calculada, base, pernasReais, arrastando, paraOPlano, chaveOrdem, linhaId]);
 
   async function comecar() {
     setIniciando(true);
@@ -158,6 +210,8 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
     setCalculando(false);
     if (!r.ok) return setAviso(r.erro);
     const { kmAntes, kmDepois, semPonto } = r.resumo;
+    if (paradas.length - semPonto < 2) return setAviso("Falta o ponto no mapa de quase todas as paradas. Toque em “Marcar no mapa” nas que faltam.");
+    setCalculada(true);
     if (r.estrada.ok) setEstrada({ chave: `${base?.lat},${base?.lng}|${r.estrada.ids.join(",")}`, pernas: r.estrada.pernas });
     const economia = Math.round(kmAntes - kmDepois);
     setAviso(
@@ -168,10 +222,30 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
     router.refresh();
   }
 
+  // Veio da conferência: com os pontos achados e a saída definida, já calcula (uma vez).
+  useEffect(() => {
+    if (!calcularAoAbrir || autoFeito.current || !geoFeita || achando || !base || calculando) return;
+    autoFeito.current = true;
+    router.replace(`/linha/${linhaId}`);
+    void calcular();
+    // calcular() lê o estado atual; só dispara uma vez
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calcularAoAbrir, geoFeita, achando, base]);
+
+  async function guardarEdicao(id: string, p: Parada) {
+    const antes = paradas.find((x) => x.id === id);
+    setEditando(null);
+    const r = await editarParadaAcao({ paradaId: id, parada: p }).catch(() => ({ ok: false }));
+    if (!r.ok) return setAviso("Não consegui salvar a parada. Tente de novo.");
+    setAviso(null);
+    if (antes && (antes.endereco !== p.endereco || antes.cidade !== p.cidade)) tentou.current = false;
+    router.refresh();
+  }
+
   const confirmar = (p: ParadaRota) => p.lat != null && p.lng != null && gravar(p.id, p.lat, p.lng);
 
   return (
-    <div className="flex flex-col gap-4 pb-8">
+    <div className="flex flex-col gap-4 pb-44">
       <header className="flex flex-col gap-2">
         <h1 className="text-metrica">Minha linha</h1>
         <p className="text-corpo" aria-live="polite">
@@ -210,36 +284,65 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
             </span>
           </p>
         ) : null}
-        {base ? (
-          <Button variant="secondary" loading={calculando} loadingLabel="Calculando a rota…" onClick={() => void calcular()} disabled={plano.previsoes.length < 2}>
-            Calcular rota
-          </Button>
-        ) : (
-          <p className="text-apoio">Diga de onde você sai para calcular a rota.</p>
-        )}
+        {!base ? <p className="text-apoio">Diga de onde você sai para calcular a rota.</p> : null}
       </section>
 
-      <Button variant="primary" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
-        {status === "em_rota" ? "Continuar a rota" : status === "encerrada" ? "Ver a rota" : "Começar a rota"}
-      </Button>
-
-      <div ref={mapaRef}>
-      <Mapa
-        pinos={pinos}
-        base={base}
-        selecionado={selecionado}
-        onSelecionar={setSelecionado}
-        onToque={marcando ? (lat, lng) => void gravar(marcando, lat, lng) : null}
-        dica={marcando ? "Toque no mapa onde fica esse endereço" : undefined}
-        altura={300}
-      />
+      <div
+        ref={mapaRef}
+        className={cheio ? "fixed inset-0 z-50 flex flex-col gap-3 bg-surface p-3" : "relative"}
+        role={cheio ? "dialog" : undefined}
+        aria-modal={cheio ? true : undefined}
+        aria-label={cheio ? "Mapa em tela cheia" : undefined}
+      >
+        <div className={cheio ? "relative min-h-0 flex-1" : "relative"}>
+          <Mapa
+            pinos={pinos}
+            base={base}
+            selecionado={selecionado}
+            onSelecionar={setSelecionado}
+            onToque={marcando ? (lat, lng) => void gravar(marcando, lat, lng) : null}
+            dica={marcando ? "Toque no mapa onde fica esse endereço" : undefined}
+            altura={cheio ? "100%" : 240}
+          />
+          {cheio ? null : (
+            <button type="button" className="ml-mapa__cheia" onClick={() => setCheio(true)}>
+              Tela cheia
+            </button>
+          )}
+        </div>
+        {cheio ? (
+          <>
+            <p className="text-corpo" aria-live="polite">
+              {selecionado ? (
+                (() => {
+                  const i = paradas.findIndex((p) => p.id === selecionado);
+                  return i < 0 ? null : (
+                    <>
+                      <strong>Parada {i + 1}:</strong> {paradas[i].endereco || paradas[i].cliente}
+                      {paradas[i].cidade ? ` · ${paradas[i].cidade}` : ""}
+                    </>
+                  );
+                })()
+              ) : (
+                "Toque num número para ver a parada."
+              )}
+            </p>
+            <Button variant="primary" onClick={() => setCheio(false)}>
+              Fechar o mapa
+            </Button>
+          </>
+        ) : null}
       </div>
 
-      <ol className="flex list-none flex-col gap-3 p-0">
+      <p className="sr-only" role="status" aria-live="polite">
+        {anuncio}
+      </p>
+      <ol ref={lista} className="flex list-none flex-col gap-3 p-0" aria-label="Paradas na ordem da rota">
         {paradas.map((p, i) => {
           const s = situacao(p);
+          const movel = p.status === "pendente";
           return (
-            <li key={p.id} onClick={() => setSelecionado(p.id)}>
+            <li key={p.id} style={estiloDoItem(i)} className={arrastando === i ? "rounded-lg shadow-[var(--shadow-2)]" : undefined} onClick={() => setSelecionado(p.id)}>
               <StopCard
                 n={i + 1}
                 status={s.status}
@@ -252,12 +355,20 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
               >
                 {previsao.get(p.id) ? <Chegada p={previsao.get(p.id)!} janelaAte={p.janelaAte} /> : null}
                 <div className="flex gap-2">
-                  <Button variant="text" disabled={i === 0} onClick={() => void mover(i, -1)}>
-                    Subir
-                  </Button>
-                  <Button variant="text" disabled={i === paradas.length - 1} onClick={() => void mover(i, 1)}>
-                    Descer
-                  </Button>
+                  {movel ? (
+                    <button
+                      type="button"
+                      className="ml-btn ml-btn--secondary ml-alca"
+                      aria-label={`Mover a parada ${i + 1}: segure e arraste, ou use as setas para cima e para baixo`}
+                      {...alca(i, p.id)}
+                    >
+                      <Icon name="mover" />
+                      <span className="ml-btn__label">Mover</span>
+                    </button>
+                  ) : null}
+                  <button type="button" className="ml-btn ml-btn--secondary min-w-0 flex-1 px-3" aria-label={`Editar parada ${i + 1}`} onClick={() => setEditando(p.id)}>
+                    <span className="ml-btn__label">Editar</span>
+                  </button>
                 </div>
                 {p.lat != null && p.qualidade === "aproximada" ? (
                   <Button variant="secondary" onClick={() => void confirmar(p)}>
@@ -278,6 +389,58 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
           <span className="ml-btn__label">Mudar as paradas</span>
         </Link>
       ) : null}
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-line-subtle bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="mx-auto flex max-w-md flex-col gap-1">
+          {status === "em_rota" || status === "encerrada" || calculada ? (
+            <>
+              <Button variant="primary" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
+                {status === "em_rota" ? "Continuar a rota" : status === "encerrada" ? "Ver a rota" : "Começar a rota"}
+              </Button>
+              {status === "rascunho" || status === "montada" ? (
+                <Button variant="text" className="self-center" loading={calculando} loadingLabel="Calculando…" onClick={() => void calcular()}>
+                  Calcular de novo
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <Button variant="primary" loading={calculando} loadingLabel="Calculando a rota…" onClick={() => void calcular()} disabled={!base || plano.previsoes.length < 2}>
+                Calcular rota
+              </Button>
+              <Button variant="text" className="self-center" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
+                Começar assim mesmo
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {(() => {
+        const alvo = paradas.find((x) => x.id === editando);
+        const n = paradas.findIndex((x) => x.id === editando) + 1;
+        return (
+          <BottomSheet open={!!alvo} title={`Parada ${n}`} onClose={() => setEditando(null)}>
+            {alvo ? (
+              <EditarParada
+                key={alvo.id}
+                parada={{
+                  tipo: alvo.tipo,
+                  cliente: alvo.cliente,
+                  endereco: alvo.endereco,
+                  cidade: alvo.cidade,
+                  horarioDe: alvo.janelaDe,
+                  horarioAte: alvo.janelaAte,
+                  prioridade: alvo.prioridade,
+                  observacao: alvo.observacao,
+                  trecho: "",
+                }}
+                onPronto={(p) => void guardarEdicao(alvo.id, p)}
+              />
+            ) : null}
+          </BottomSheet>
+        );
+      })()}
     </div>
   );
 }

@@ -7,7 +7,8 @@ import { duvidaDa, type Parada } from "@/lib/ia/esquema";
 interface EditarParadaProps {
   parada: Parada;
   onPronto: (p: Parada) => void;
-  onTirar: () => void;
+  /** Sem isto o botão "Tirar da lista" não aparece. */
+  onTirar?: () => void;
 }
 
 /** Cidades da região: sugestão no teclado, o motorista pode digitar qualquer outra. */
@@ -118,9 +119,11 @@ export function EditarParada({ parada, onPronto, onTirar }: EditarParadaProps) {
       <Button icon="check" disabled={horaInvertida} onClick={() => onPronto(p)}>
         {falta ? "Pronto (completo depois)" : "Pronto"}
       </Button>
-      <Button variant="danger" icon="x" onClick={onTirar}>
-        Tirar da lista
-      </Button>
+      {onTirar ? (
+        <Button variant="danger" icon="x" onClick={onTirar}>
+          Tirar da lista
+        </Button>
+      ) : null}
     </div>
   );
 }

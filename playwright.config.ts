@@ -28,6 +28,8 @@ export default defineConfig({
       },
     },
   ],
+  // Quatro navegadores juntos no mesmo banco em memória: dá folga para as gravações terminarem.
+  expect: { timeout: 12_000 },
   use: { baseURL: E2E.baseURL },
   // Cada projeto finge um IP diferente, para o limite por IP não somar entre eles.
   projects: [

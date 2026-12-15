@@ -17,7 +17,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
   const { user } = await exigirSessao();
   const { id } = await params;
-  const { salva } = await searchParams;
+  const { salva, calcular } = await searchParams;
   if (!UUID.test(id)) notFound();
   const db = getDb();
   // Confere o dono: linha de outro motorista dá "não encontrada".
@@ -33,7 +33,7 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
           Linha salva. Pode mudar o que quiser e salvar de novo.
         </p>
       ) : null}
-      <RotaDoDia linhaId={id} paradas={paradas} base={ajustes.base} status={status} />
+      <RotaDoDia linhaId={id} paradas={paradas} base={ajustes.base} status={status} calcularAoAbrir={!!calcular} />
     </>
   );
 }

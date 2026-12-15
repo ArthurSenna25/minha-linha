@@ -88,6 +88,14 @@
 - **PWA:** ícones novos (pino + rota, grafite/âmbar): 192, 512, maskable 512, apple-icon 180, icon.svg; manifest com id/scope/maskable; favicon.ico padrão removido. NÃO verificado: instalação em celular real.
 - Próximos PRs, em ordem: fluxo conferência→mapa→arrastar (2) · Feita/Não feita/Depois/Exibir rota (3) · Fechar o dia (4) · entrada mais completa (5).
 
+## Feedback do motorista (15/12/2026) — PR 2: Tela da linha
+- Conferência → "Salvar e calcular a rota": a tela da linha abre, acha os endereços e calcula uma vez (só logo ao abrir; depois o motorista decide). Mapa pequeno com "Tela cheia" (Esc/botão fecha), lista embaixo na ordem da rota.
+- Reordenar: alça "Mover" em cada parada pendente — arrasta com o dedo (ponteiro + rolagem automática nas bordas) ou usa setas do teclado (leitor de tela anuncia a nova posição). Sai "Subir/Descer". A ordem grava na hora; o tempo real por estrada é rebuscado ~2 s depois de parar de mexer (1 crédito, com a trava de cota; falhou = não repete para a mesma ordem).
+- "Editar" em cada parada abre a folha de edição ali mesmo (editarParadaAcao: sessão + zod + dono por join; se o endereço mudou, o ponto antigo é apagado e a tela acha de novo).
+- Barra fixa embaixo: "Calcular rota" → depois "Começar a rota" + "Calcular de novo".
+- Segurança/LGPD/infra deste bloco: nova action só aceita parada do próprio usuário (join com linha.usuarioId, FOR UPDATE), campos com limite de tamanho (zod), sem SQL por texto; nada novo guardado (nenhum áudio/foto/dado extra); coordenada de endereço editado não sobrevive à mudança; chamadas ao Geoapify seguem na trava diária e com espera de 1,8 s (evita rajada ao arrastar); nenhuma consulta nova pesada.
+- e2e: arrastar (mouse + setas), tela cheia e editar parada em chromium/webkit 360 e 390. O trecho "sem sinal" do e2e de rota oscila quando os 4 navegadores rodam juntos (já oscilava antes deste PR; sem CI de e2e). Revisar junto com o PR 3 (mexe em em-rota).
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).
