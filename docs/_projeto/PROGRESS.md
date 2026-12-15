@@ -127,6 +127,14 @@
 - **Backlog:** abrir a própria rota (paradas já carregadas) sem sinal exigiria cache de página por usuário + limpeza no "Sair" (dados de terceiros no cache); fica para decidir. Hoje: tela já aberta continua funcionando offline; ao recarregar sem sinal, aparece o aviso até o sinal voltar. Background Sync não existe no iPhone, por isso a fila continua em página.
 - Não verificado: iPhone/Android reais (instalado como app), comportamento em sinal intermitente de verdade.
 
+## Correções de uso (pedido do motorista, via Senna)
+- Reordenar: o cartão inteiro arrasta (dedo segura ~0,3 s e arrasta; antes disso o dedo rola a página; mouse arrasta direto). Alça (ícone) pega na hora e aceita setas. Solta valendo onde o dedo saiu. Botão "Mover" com texto e "Marcar no mapa" / "Mudar o ponto" saíram: endereço errado se corrige em "Editar" (texto). Dica "segure uma parada e arraste" acima da lista.
+- Folha de editar (BottomSheet) não balança mais: sem rolagem lateral, fundo travado enquanto aberta, campo de hora cabe na coluna, fontes ≥ 16 px (iPhone não dá zoom). e2e confere nos 4 tamanhos.
+- Segurança/infra: nada novo no servidor (reordenar usa a mesma action com checagem de dono; `/api/ponto` continua autenticada). Só código de cliente e CSS; sem dado novo, sem dependência nova, sem custo.
+- e2e: `arrastar.spec` (mouse pelo corpo e pela alça; toque real por CDP no Chromium, WebKit só mouse). `rota.spec` ficava instável por recarregar com `?calcular=1` (refazia a ordem): agora usa endereço limpo.
+- Não verificado: dedo de verdade em iPhone/Android (segurar para arrastar, rolagem com a lista longa), VoiceOver/TalkBack no arrastar.
+- **Aberto (Senna, 15/12, ainda não feito):** distância/tempo errados (97 km em Lins), parada 4 (Pedro Lemos Garcia) fora do mapa e linha pulando a base, e UX do "Deixar para depois"/"Mover" ainda confusa. Vai para revisão profunda de rota e UX em thread própria.
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

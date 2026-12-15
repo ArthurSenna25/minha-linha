@@ -19,11 +19,16 @@ export function BottomSheet({ open, title, onClose, inline = false, children }: 
   useEffect(() => {
     if (!open) return;
     if (!inline) ref.current?.focus();
+    // Fundo parado enquanto a folha está aberta (só a folha rola).
+    if (!inline) document.documentElement.classList.add("ml-trava");
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose?.();
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (!inline) document.documentElement.classList.remove("ml-trava");
+    };
   }, [open, inline, onClose]);
 
   if (!open) return null;

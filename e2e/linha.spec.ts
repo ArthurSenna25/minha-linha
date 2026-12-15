@@ -57,12 +57,24 @@ test("cola a lista, confere, completa, tira e desfaz, salva e reabre", async ({ 
   await expect(page.getByRole("dialog", { name: "Parada 3" })).toBeVisible();
   // Folha fixa: foto só da tela visível, depois da animação de subida.
   await page.waitForTimeout(400);
+  // A folha não balança para os lados: nada passa da largura dela e a página de trás fica travada.
+  const medidas = await page.getByRole("dialog").evaluate((el) => ({
+    sobra: el.scrollWidth - el.clientWidth,
+    docSobra: document.documentElement.scrollWidth - innerWidth,
+    trava: document.documentElement.classList.contains("ml-trava") && getComputedStyle(document.body).overflow === "hidden",
+    fonteMin: Math.min(...Array.from(el.querySelectorAll("input, textarea")).filter((i) => (i as HTMLInputElement).type !== "checkbox").map((i) => parseFloat(getComputedStyle(i).fontSize))),
+  }));
+  expect(medidas.sobra).toBeLessThanOrEqual(0);
+  expect(medidas.docSobra).toBeLessThanOrEqual(0);
+  expect(medidas.trava).toBe(true);
+  expect(medidas.fonteMin).toBeGreaterThanOrEqual(16); // menos que isso o iPhone dá zoom ao tocar no campo
   await page.screenshot({ path: `test-results/telas/editar-${proj}.png` });
   await page.getByRole("dialog").evaluate((el) => (el.scrollTop = el.scrollHeight));
   await page.screenshot({ path: `test-results/telas/editar-fim-${proj}.png` });
   await page.getByLabel("Cidade").fill("Penápolis");
   await page.getByRole("button", { name: "Pronto", exact: true }).click();
   await expect(page.getByText("para completar")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.classList.contains("ml-trava"))).toBe(false); // fechou: fundo solto de novo
 
   // Tira a parada 2 e desfaz.
   await page.getByRole("button", { name: "Editar parada 2" }).click();

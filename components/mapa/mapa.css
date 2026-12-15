@@ -12,5 +12,7 @@
 .maplibregl-ctrl-attrib { font-size: 12px !important; }
 .ml-mapa__cheia { position: absolute; z-index: 3; left: var(--space-3); top: var(--space-3); min-height: 48px; padding: 0 var(--space-4); border-radius: var(--radius-md); border: 2px solid var(--border); background: var(--surface-raised); color: var(--ink); font: 700 18px/1 var(--font-sans); box-shadow: var(--shadow-2); cursor: pointer; }
 .ml-mapa__cheia:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-.ml-alca { width: auto; flex: none; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.ml-arrastavel { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.ml-arrastavel:active { cursor: grabbing; }
+.ml-alca { width: 3.5rem; padding-inline: 0; flex: none; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .ml-alca:active { cursor: grabbing; }
