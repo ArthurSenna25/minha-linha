@@ -81,7 +81,6 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
   }, [doServidor, ordemLocal]);
 
   const [selecionado, setSelecionado] = useState<string | null>(null);
-  const [marcando, setMarcando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [achando, setAchando] = useState(false);
   const [cheio, setCheio] = useState(false);
@@ -91,7 +90,6 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
   const [editando, setEditando] = useState<string | null>(null);
   const tentou = useRef(false);
   const autoFeito = useRef(false);
-  const mapaRef = useRef<HTMLDivElement>(null);
 
   // Tela cheia do mapa: Esc fecha e a página de trás não rola.
   useEffect(() => {
@@ -105,11 +103,6 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
       document.removeEventListener("keydown", tecla);
     };
   }, [cheio]);
-
-  // Marcando o ponto: leva o mapa para a tela (o botão fica lá embaixo, na lista).
-  useEffect(() => {
-    if (marcando) mapaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [marcando]);
 
   const semPonto = paradas.filter((p) => p.lat == null && p.endereco);
   const feitas = paradas.filter((p) => p.status === "feita").length;
@@ -125,8 +118,8 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
       .then(async (r) => {
         const j = (await r.json()) as { achadas?: number; naoAchadas?: number; semCota?: boolean; erro?: string };
         if (!r.ok) setAviso(j.erro ?? "Não consegui achar os endereços agora.");
-        else if (j.semCota) setAviso("A busca de endereços acabou por hoje. Toque em “Marcar no mapa” nas paradas que faltam.");
-        else if (j.naoAchadas) setAviso(`${j.naoAchadas} ${j.naoAchadas === 1 ? "endereço" : "endereços"} sem ponto: toque em “Marcar no mapa”.`);
+        else if (j.semCota) setAviso("A busca de endereços acabou por hoje. Toque em “Editar” nas paradas que faltam e confira o endereço.");
+        else if (j.naoAchadas) setAviso(`${j.naoAchadas} ${j.naoAchadas === 1 ? "endereço" : "endereços"} sem ponto: toque em “Editar” e confira o endereço.`);
         router.refresh();
       })
       .catch(() => setAviso("Sem conexão para achar os endereços agora. Tente de novo mais tarde."))
@@ -147,7 +140,6 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
   );
 
   async function gravar(id: string, lat: number, lng: number) {
-    setMarcando(null);
     const r = await post("/api/ponto", { paradaId: id, lat, lng }).catch(() => null);
     if (!r?.ok) setAviso("Não consegui salvar o ponto. Tente de novo.");
     else setAviso(null);
@@ -177,7 +169,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
     } else router.refresh();
   }
 
-  const { lista, alca, estiloDoItem, arrastando, anuncio } = useArrastar({ ids: paradas.map((p) => p.id), onSoltar: (ids) => void reordenar(ids) });
+  const { lista, alca, cartao, estiloDoItem, arrastando, anuncio } = useArrastar({ ids: paradas.map((p) => p.id), onSoltar: (ids) => void reordenar(ids) });
 
   // Depois de mexer na ordem de uma rota já calculada, busca o tempo real da ordem nova (sem pressa e sem repetir).
   const falhouEstrada = useRef("");
@@ -220,7 +212,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
     setCalculando(false);
     if (!r.ok) return setAviso(r.erro);
     const { kmAntes, kmDepois, semPonto } = r.resumo;
-    if (paradas.length - semPonto < 2) return setAviso("Falta o ponto no mapa de quase todas as paradas. Toque em “Marcar no mapa” nas que faltam.");
+    if (paradas.length - semPonto < 2) return setAviso("Falta o ponto no mapa de quase todas as paradas. Toque em “Editar” nas que faltam e confira o endereço.");
     setCalculada(true);
     if (r.estrada.ok) setEstrada({ chave: `${base?.lat},${base?.lng}|${r.estrada.ids.join(",")}`, pernas: r.estrada.pernas });
     const economia = Math.round(kmAntes - kmDepois);
@@ -299,7 +291,6 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
       </section>
 
       <div
-        ref={mapaRef}
         className={cheio ? "fixed inset-0 z-50 flex flex-col gap-3 bg-surface p-3" : "relative"}
         role={cheio ? "dialog" : undefined}
         aria-modal={cheio ? true : undefined}
@@ -311,8 +302,6 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
             base={base}
             selecionado={selecionado}
             onSelecionar={setSelecionado}
-            onToque={marcando ? (lat, lng) => void gravar(marcando, lat, lng) : null}
-            dica={marcando ? "Toque no mapa onde fica esse endereço" : undefined}
             altura={cheio ? "100%" : 240}
           />
           {cheio ? null : (
@@ -348,12 +337,21 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
       <p className="sr-only" role="status" aria-live="polite">
         {anuncio}
       </p>
+      {paradas.filter((p) => p.status === "pendente").length > 1 ? (
+        <p className="text-apoio text-ink-muted">Para mudar a ordem, segure uma parada e arraste para onde quiser.</p>
+      ) : null}
       <ol ref={lista} className="flex list-none flex-col gap-3 p-0" aria-label="Paradas na ordem da rota">
         {paradas.map((p, i) => {
           const s = situacao(p);
           const movel = p.status === "pendente";
           return (
-            <li key={p.id} style={estiloDoItem(i)} className={arrastando === i ? "rounded-lg shadow-[var(--shadow-2)]" : undefined} onClick={() => setSelecionado(p.id)}>
+            <li
+              key={p.id}
+              style={estiloDoItem(i)}
+              {...(movel ? cartao(i) : {})}
+              className={[movel ? "ml-arrastavel" : "", arrastando === i ? "rounded-lg shadow-[var(--shadow-2)]" : ""].filter(Boolean).join(" ") || undefined}
+              onClick={() => setSelecionado(p.id)}
+            >
               <StopCard
                 n={i + 1}
                 status={s.status}
@@ -375,7 +373,6 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
                       {...alca(i, p.id)}
                     >
                       <Icon name="mover" />
-                      <span className="ml-btn__label">Mover</span>
                     </button>
                   ) : null}
                   <button type="button" className="ml-btn ml-btn--secondary min-w-0 flex-1 px-3" aria-label={`Editar parada ${i + 1}`} onClick={() => setEditando(p.id)}>
@@ -387,9 +384,6 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
                     O ponto está certo
                   </Button>
                 ) : null}
-                <Button variant="text" onClick={() => setMarcando(marcando === p.id ? null : p.id)}>
-                  {marcando === p.id ? "Cancelar" : p.lat == null ? "Marcar no mapa" : "Mudar o ponto"}
-                </Button>
               </StopCard>
             </li>
           );

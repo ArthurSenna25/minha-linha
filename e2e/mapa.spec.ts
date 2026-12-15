@@ -33,7 +33,7 @@ test("sem sessão: busca, ponto e tiles são recusados (401)", async ({ request 
   expect((await request.get("/api/tiles/10/1/1")).status()).toBe(401);
 });
 
-test("marca o ponto no mapa, grava e sobrevive ao recarregar", async ({ page }, info) => {
+test("endereço sem ponto aparece em dúvida; ponto confirmado grava e sobrevive ao recarregar", async ({ page }, info) => {
   const proj = info.project.name;
   await page.route("**/api/extrair", (r) => r.fulfill({ json: { paradas: LIDAS } }));
   await page.route("**/api/geocodificar", (r) => r.fulfill({ json: { achadas: 0, naoAchadas: 2, semCota: false } }));
@@ -46,13 +46,13 @@ test("marca o ponto no mapa, grava e sobrevive ao recarregar", async ({ page }, 
   await expect(page.getByText("Powered by Geoapify")).toBeVisible();
   await foto(page, "linha-sem-pontos", proj);
 
-  await page.getByRole("button", { name: "Marcar no mapa" }).first().click();
-  await expect(page.getByText("Toque no mapa onde fica esse endereço")).toBeVisible();
-  const mapa = page.getByRole("application", { name: "Mapa da linha" });
-  await page.waitForTimeout(800); // o mapa rola para a tela
-  const caixa = (await mapa.boundingBox())!;
-  await page.mouse.click(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
-  await expect(page.getByText("1 no mapa")).toBeVisible();
+  // Não há "marcar no mapa" na tela: endereço sem ponto se corrige em "Editar" (e é achado de novo).
+  await expect(page.getByRole("button", { name: /Marcar no mapa|Mudar o ponto/ })).toHaveCount(0);
+  await expect(page.locator("[data-alca]").first()).toBeVisible();
+  const [primeira] = await page.locator("[data-alca]").evaluateAll((els) => els.map((e) => e.getAttribute("data-alca")));
+  const r = await page.request.post("/api/ponto", { data: { paradaId: primeira, lat: -21.6783, lng: -49.7425 } });
+  expect(r.status()).toBe(200);
+  await page.reload();
   await expect(page.getByRole("button", { name: /Parada 1: Rua Exemplo/ })).toBeVisible();
   await foto(page, "linha-com-ponto", proj);
 

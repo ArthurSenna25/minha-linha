@@ -6,6 +6,9 @@ import { alvoDoArrasto, deslocamentos, mover, type Caixa } from "@/lib/rota/arra
 const VAO = 12; // gap-3 da lista
 const BORDA = 90; // perto da borda da tela, a lista rola sozinha
 const VELOCIDADE = 14;
+const SEGURAR_MS = 320; // dedo parado esse tempo no cartão = pegou a parada
+const TOLERANCIA = 10; // se o dedo andar mais que isso antes, é rolagem da página
+const SEM_ARRASTO = "button, a, input, textarea, select, label, [data-sem-arrasto]";
 
 interface Arrasto {
   i: number;
@@ -22,7 +25,8 @@ interface Opcoes {
 
 /**
  * Arrastar para reordenar com o dedo (ponteiro) e com o teclado (setas na alça).
- * A lista pode ter itens que não arrastam; só a alça de cada um inicia o gesto.
+ * O cartão inteiro arrasta: no celular, segurando o dedo um instante (antes disso o dedo rola a
+ * página normalmente); com o mouse, direto. A alça (ícone) arrasta na hora e aceita as setas do teclado.
  */
 export function useArrastar({ ids, onSoltar }: Opcoes) {
   const lista = useRef<HTMLOListElement>(null);
@@ -31,6 +35,7 @@ export function useArrastar({ ids, onSoltar }: Opcoes) {
   const foco = useRef<string | null>(null);
   const sessao = useRef<{ caixas: Caixa[]; i: number; y0: number; scroll0: number; y: number; id: number } | null>(null);
   const raf = useRef(0);
+  const espera = useRef<{ timer: number; x: number; y: number; id: number } | null>(null);
   const dados = useRef({ ids, onSoltar });
   useEffect(() => {
     dados.current = { ids, onSoltar };
@@ -81,32 +86,84 @@ export function useArrastar({ ids, onSoltar }: Opcoes) {
     }
   }, []);
 
-  const iniciar = (i: number) => (e: PointerEvent<HTMLElement>) => {
-    if (e.button !== 0 && e.pointerType === "mouse") return;
+  const comecar = (i: number, el: HTMLElement, id: number, y: number) => {
     const itens = Array.from(lista.current?.children ?? []);
-    const caixas = itens.map((el) => {
-      const r = el.getBoundingClientRect();
+    const caixas = itens.map((x) => {
+      const r = x.getBoundingClientRect();
       return { top: r.top + window.scrollY, altura: r.height };
     });
     if (!caixas[i]) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    sessao.current = { caixas, i, y0: e.clientY, scroll0: window.scrollY, y: e.clientY, id: e.pointerId };
+    try {
+      el.setPointerCapture(id);
+    } catch {
+      return; // o ponteiro já acabou
+    }
+    sessao.current = { caixas, i, y0: y, scroll0: window.scrollY, y, id };
     setArrasto({ i, dy: 0, alvo: i, desloc: caixas.map(() => 0) });
     raf.current = requestAnimationFrame(() => passo.current());
+    navigator.vibrate?.(12); // "pegou": toque curtinho, onde o celular deixa
+  };
+
+  const desistirDaEspera = () => {
+    if (espera.current) window.clearTimeout(espera.current.timer);
+    espera.current = null;
+  };
+
+  /** Alça: pega na hora. */
+  const iniciar = (i: number) => (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    comecar(i, e.currentTarget, e.pointerId, e.clientY);
+  };
+
+  /** Cartão inteiro: mouse pega na hora; dedo precisa segurar um instante. Botões e links do cartão não arrastam. */
+  const iniciarCartao = (i: number) => (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    if ((e.target as HTMLElement).closest(SEM_ARRASTO)) return;
+    if (e.pointerType === "mouse") return comecar(i, e.currentTarget, e.pointerId, e.clientY);
+    desistirDaEspera();
+    const [el, id, y, x] = [e.currentTarget, e.pointerId, e.clientY, e.clientX];
+    espera.current = {
+      x,
+      y,
+      id,
+      timer: window.setTimeout(() => {
+        espera.current = null;
+        comecar(i, el, id, y);
+      }, SEGURAR_MS),
+    };
   };
 
   const mexer = (e: PointerEvent<HTMLElement>) => {
+    const w = espera.current;
+    if (w && e.pointerId === w.id && Math.hypot(e.clientX - w.x, e.clientY - w.y) > TOLERANCIA) desistirDaEspera(); // é rolagem
     if (!sessao.current || e.pointerId !== sessao.current.id) return;
     sessao.current.y = e.clientY;
     atualizar();
   };
 
   const soltar = (e: PointerEvent<HTMLElement>) => {
+    if (espera.current && e.pointerId === espera.current.id) desistirDaEspera();
     if (!sessao.current || e.pointerId !== sessao.current.id) return;
+    if (e.type === "pointerup") sessao.current.y = e.clientY; // o último movimento pode não ter chegado: vale onde o dedo soltou
     terminar(e.type === "pointerup");
   };
 
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(raf.current);
+      desistirDaEspera();
+    },
+    [],
+  );
+
+  // Com a parada na mão o dedo não pode rolar a página (o navegador só deixa impedir isso num ouvinte não passivo).
+  useEffect(() => {
+    const barrar = (e: TouchEvent) => {
+      if (sessao.current && e.cancelable) e.preventDefault();
+    };
+    document.addEventListener("touchmove", barrar, { passive: false });
+    return () => document.removeEventListener("touchmove", barrar);
+  }, []);
 
   /** Setas na alça: sobe e desce uma posição, para quem não arrasta com o dedo. */
   const teclado = (i: number, id: string) => (e: KeyboardEvent<HTMLElement>) => {
@@ -130,6 +187,19 @@ export function useArrastar({ ids, onSoltar }: Opcoes) {
     onKeyDown: teclado(i, id),
   });
 
+  /** Props do cartão (item da lista) da parada `i`: o cartão inteiro arrasta. */
+  const cartao = (i: number) => ({
+    className: "ml-arrastavel",
+    onPointerDown: iniciarCartao(i),
+    onPointerMove: mexer,
+    onPointerUp: soltar,
+    onPointerCancel: soltar,
+    onContextMenu: (e: { preventDefault: () => void }) => {
+      // Segurar o dedo abre o menu de texto/imagem do celular: aqui significa "arrastar".
+      if (espera.current || sessao.current) e.preventDefault();
+    },
+  });
+
   /** Estilo do item `j` enquanto se arrasta. */
   const estiloDoItem = (j: number): CSSProperties | undefined => {
     if (!arrasto) return undefined;
@@ -138,5 +208,5 @@ export function useArrastar({ ids, onSoltar }: Opcoes) {
     return { transform: `translateY(${arrasto.desloc[j] ?? 0}px)`, transition: "transform 150ms ease-out" };
   };
 
-  return { lista, alca, estiloDoItem, arrastando: arrasto?.i ?? null, anuncio };
+  return { lista, alca, cartao, estiloDoItem, arrastando: arrasto?.i ?? null, anuncio };
 }

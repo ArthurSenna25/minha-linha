@@ -11,6 +11,7 @@ export const usuarioMapa = (projeto: string) => `mapa.${sufixo(projeto)}`;
 export const usuarioRota = (projeto: string) => `rota.${sufixo(projeto)}`;
 export const usuarioBloqueio = (projeto: string) => `bloqueio.${sufixo(projeto)}`;
 export const usuarioFotos = (projeto: string) => `fotos.${sufixo(projeto)}`;
+export const usuarioArrastar = (projeto: string) => `arrastar.${sufixo(projeto)}`;
 export const usuarioLinha = (projeto: string) => `linha.${sufixo(projeto)}`;
 
 export const E2E = {
