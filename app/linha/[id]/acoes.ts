@@ -10,7 +10,8 @@ import { textoDeBusca } from "@/lib/geo/normalizar";
 import { buscarEstrada, creditosEstrada, MAX_PONTOS_ESTRADA, type Perna } from "@/lib/geo/estrada";
 import { usuario } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
-import { lerPontos } from "@/lib/linha/linha";
+import { paradaSchema } from "@/lib/ia/esquema";
+import { editarParada, lerPontos } from "@/lib/linha/linha";
 import { iniciarRota, marcarParada } from "@/lib/rota/andamento";
 import { otimizarLinha, reordenarParadas, type ResumoOtimizacao } from "@/lib/rota/db";
 
@@ -174,5 +175,18 @@ export async function salvarSaidaAcao(dados: unknown): Promise<ResultadoSaida> {
   } catch (e) {
     if (!(e instanceof ErroGeo)) console.error("[saida] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false, erro: "Não consegui buscar agora. Tente de novo daqui a pouco." };
+  }
+}
+
+/** O motorista corrigiu uma parada na tela da linha (endereço, horário, tipo...). */
+export async function editarParadaAcao(dados: unknown): Promise<{ ok: boolean }> {
+  const sessao = await getSessao();
+  const v = z.object({ paradaId: z.uuid(), parada: paradaSchema }).safeParse(dados);
+  if (!sessao || !v.success) return { ok: false };
+  try {
+    return { ok: await editarParada(getDb(), sessao.user.id, v.data.paradaId, v.data.parada) };
+  } catch (e) {
+    console.error("[editar-parada] falha:", e instanceof Error ? e.message : "erro");
+    return { ok: false };
   }
 }

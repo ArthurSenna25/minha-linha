@@ -14,6 +14,7 @@ const ICONES = {
   camera: "M3 8h4l2-3h6l2 3h4v11H3z M12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
   texto: "M4 6h16 M4 10h16 M4 14h10 M4 18h7",
   mais: "M12 5v14 M5 12h14",
+  mover: "M12 3v18 M8 7l4-4 4 4 M8 17l4 4 4-4",
 } as const;
 
 export type IconName = keyof typeof ICONES;

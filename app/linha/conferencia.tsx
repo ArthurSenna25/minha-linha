@@ -89,7 +89,7 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
     }
     localStorage.removeItem(chaveLocal);
     setMexeu(false);
-    router.replace(`/linha/${r.linhaId}?salva=1`);
+    router.replace(`/linha/${r.linhaId}?salva=1&calcular=1`);
   }
 
   const coletas = itens.filter((p) => p.tipo === "coleta").length;
@@ -181,7 +181,7 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
             </p>
           ) : null}
           <Button icon="check" loading={salvando} loadingLabel="Salvando…" disabled={itens.length === 0} onClick={salvar}>
-            Salvar minha linha
+            Salvar e calcular a rota
           </Button>
         </div>
       </div>

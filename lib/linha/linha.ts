@@ -160,3 +160,37 @@ export async function lerPontos(db: BancoPg, usuarioId: string, linhaId: string)
     motivoNaoDeu: p.motivoNaoDeu ?? undefined,
   }));
 }
+
+/**
+ * Muda uma parada da linha (só do dono). Se o endereço ou a cidade mudaram, o ponto
+ * do mapa deixa de valer: some e a tela acha de novo.
+ */
+export async function editarParada(db: BancoPg, usuarioId: string, paradaId: string, p: Parada): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [atual] = await tx
+      .select({ p: parada })
+      .from(parada)
+      .innerJoin(linha, eq(linha.id, parada.linhaId))
+      .where(and(eq(parada.id, paradaId), eq(linha.usuarioId, usuarioId)))
+      .for("update", { of: parada });
+    if (!atual) return false;
+    const mudouEndereco =
+      consultaNormalizada(atual.p.endereco ?? "", atual.p.cidade ?? "") !== consultaNormalizada(p.endereco, p.cidade);
+    const n = paraBanco(p, atual.p.linhaId, 0);
+    await tx
+      .update(parada)
+      .set({
+        tipo: n.tipo,
+        cliente: n.cliente,
+        endereco: n.endereco,
+        cidade: n.cidade,
+        observacao: n.observacao,
+        prioridade: n.prioridade,
+        janelaInicio: n.janelaInicio,
+        janelaFim: n.janelaFim,
+        ...(mudouEndereco ? { lat: null, lng: null, qualidadeGeo: null, enderecoFormatado: null, placeId: null } : {}),
+      })
+      .where(eq(parada.id, paradaId));
+    return true;
+  });
+}

@@ -37,8 +37,8 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await page.getByRole("button", { name: "Colar ou digitar" }).click();
   await page.getByLabel("Lista do dia").fill("lista de exemplo para teste");
   await page.getByRole("button", { name: "Ler a lista" }).click();
-  await page.getByRole("button", { name: "Salvar minha linha" }).click();
-  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}\?salva=1$/);
+  await page.getByRole("button", { name: "Salvar e calcular a rota" }).click();
+  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}(\?salva=1(&calcular=1)?)?$/);
 
   // Marca os 3 pontos: o da coleta com limite 09:00 fica o mais longe.
   const mapa = page.getByRole("application", { name: "Mapa da linha" });
@@ -55,16 +55,55 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await expect(page.getByText(/Chega ~/).first()).toBeVisible();
   await foto(page, "rota-com-previsao", proj);
 
-  // Subir/descer troca a ordem e o banco guarda.
+  // Setas na alça de "Mover" trocam a ordem e o banco guarda.
   const primeiro = () => page.locator("ol article").first().locator(".ml-card__address");
   await expect(primeiro()).toHaveText("Rua A, 1");
   // A tela muda na hora; o banco confirma em seguida (server action = POST na própria página).
   const gravou = page.waitForResponse((r) => r.request().method() === "POST" && /\/linha\//.test(r.url()));
-  await page.getByRole("button", { name: "Descer" }).first().click();
+  await page.getByRole("button", { name: /^Mover a parada 1/ }).focus();
+  await page.keyboard.press("ArrowDown");
   await expect(primeiro()).toHaveText("Rua B, 2");
   await gravou;
   await page.reload();
   await expect(primeiro()).toHaveText("Rua B, 2");
+
+  // Arrastar a alça: leva a primeira parada uma posição para baixo e o banco guarda.
+  const alca = page.getByRole("button", { name: /^Mover a parada 1/ });
+  const card1 = page.locator("ol article").first();
+  // Espera a página assentar (o mapa e a previsão mudam a altura) com a alça dentro da tela.
+  await expect(async () => {
+    await card1.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    const x = (await alca.boundingBox())!;
+    await page.waitForTimeout(150);
+    const y = (await alca.boundingBox())!;
+    expect(y.y).toBe(x.y);
+    expect(y.y + y.height).toBeLessThan(page.viewportSize()!.height - 20);
+  }).toPass();
+  const [a, c1] = [(await alca.boundingBox())!, (await card1.boundingBox())!];
+  const gravouArrasto = page.waitForResponse((r) => r.request().method() === "POST" && /\/linha\//.test(r.url()));
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2 + c1.height + 30, { steps: 12 });
+  await page.mouse.up();
+  await expect(primeiro()).toHaveText("Rua A, 1");
+  await gravouArrasto;
+  await page.reload();
+  await expect(primeiro()).toHaveText("Rua A, 1");
+
+  // Mapa em tela cheia abre e fecha.
+  await page.getByRole("button", { name: "Tela cheia" }).click();
+  const cheio = page.getByRole("dialog", { name: "Mapa em tela cheia" });
+  await expect(cheio).toBeVisible();
+  await foto(page, "mapa-tela-cheia", proj);
+  await cheio.getByRole("button", { name: "Fechar o mapa" }).click();
+  await expect(cheio).toHaveCount(0);
+
+  // Corrigir uma parada na própria tela da linha.
+  await page.getByRole("button", { name: "Editar parada 1" }).click();
+  const folha = page.getByRole("dialog", { name: "Parada 1" });
+  await folha.getByLabel("Cliente").fill("Cliente Corrigido");
+  await folha.getByRole("button", { name: /^Pronto/ }).click();
+  await expect(page.getByText("Cliente Corrigido")).toBeVisible();
 
   // Calcular rota (um botão só) responde e mantém as 3 paradas; a saída aparece na tela.
   await expect(page.getByText("Saio de")).toBeVisible();
@@ -91,6 +130,9 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await page.getByRole("button", { name: "Desfazer" }).first().click();
   await expect(page.getByText("0 de 3")).toBeVisible();
   await expect(atual()).toHaveText(primeiraParada);
+
+  // Espera as gravações anteriores terminarem: cortar o sinal no meio delas deixa a tela esperando.
+  await page.waitForLoadState("networkidle");
 
   // Sem sinal: a marca fica guardada, a tela avança, e ao voltar o sinal vai para o banco.
   await context.setOffline(true);
