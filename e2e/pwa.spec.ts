@@ -18,3 +18,31 @@ test("manifest e ícones do app instalável existem e são imagens", async ({ re
   expect(apple).toBeTruthy();
   expect((await request.get(apple!)).status()).toBe(200);
 });
+
+// Sem sinal o app não mostra a tela de erro do navegador: abre o aviso, e só arquivos do app ficam guardados (nenhuma página de usuário).
+test.describe("service worker", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("guarda só arquivos do app e mostra o aviso offline sem cachear páginas", async ({ page, context }, info) => {
+    await page.goto("/entrar");
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await page.reload(); // o SW já controla: os arquivos desta carga entram no cache
+
+    const guardados = await page.evaluate(async () => {
+      const urls: string[] = [];
+      for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) urls.push(new URL(r.url).pathname);
+      return urls;
+    });
+    expect(guardados).toContain("/offline.html");
+    // Nada de página ou dado: só /_next/static, ícones, mapa e tiles.
+    expect(guardados.filter((u) => !/^\/(_next\/static\/|maplibre\/|api\/tiles\/|icon-\d+\.png$|offline\.html$)/.test(u))).toEqual([]);
+
+    await context.setOffline(true);
+    await page.goto("/inicio").catch(() => undefined);
+    await expect(page.getByRole("heading", { name: "Sem sinal agora" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tentar de novo" })).toBeVisible();
+    await page.screenshot({ path: `test-results/telas/offline-${info.project.name}.png` });
+    await context.setOffline(false);
+  });
+});

@@ -30,7 +30,8 @@ export default defineConfig({
   ],
   // Quatro navegadores juntos no mesmo banco em memória: dá folga para as gravações terminarem.
   expect: { timeout: 12_000 },
-  use: { baseURL: E2E.baseURL },
+  // Sem service worker nos testes (ele pegaria os pedidos antes do page.route); o pwa.spec liga de propósito.
+  use: { baseURL: E2E.baseURL, serviceWorkers: "block" },
   // Cada projeto finge um IP diferente, para o limite por IP não somar entre eles.
   projects: [
     { name: "chromium-360", use: { browserName: "chromium", viewport: { width: 360, height: 800 }, extraHTTPHeaders: { "x-forwarded-for": "10.0.0.1" } } },

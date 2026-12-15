@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { RegistrarSw } from "./registrar-sw";
 
 // IBM Plex Sans servida pelo próprio app (sem Google Fonts em tempo de execução).
 const plex = localFont({
@@ -34,7 +35,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-theme="light"
       className={`${plex.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <RegistrarSw />
+      </body>
     </html>
   );
 }
