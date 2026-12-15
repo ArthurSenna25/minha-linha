@@ -77,6 +77,13 @@
 - "Calcular tempo pela estrada" (/linha/[id]): 1 chamada ao Geoapify Routing por ordem (créditos: 1 a cada 10 pontos, pela trava do dia), coordenadas lidas do banco; planejar() aceita trechos reais e volta ao aproximado se a ordem mudar. Não muda a ordem.
 - Verificado: lint, tipos, 96 Vitest. NÃO verificado: resposta real do Geoapify Routing (formato lido da documentação), custo real em créditos, e2e, celular.
 
+## Feedback do motorista (15/12/2026) — PR 1: Calcular rota
+- Causa da "ordem errada": a saída usada pelo app era a base de Ajustes (outro endereço, escondido), não a que o motorista pensou; sem base a ordem ficava como falada. Agora "Saio de" aparece na tela da linha (Trocar / Estou saindo daqui) e sem saída pede antes de calcular.
+- UM botão "Calcular rota" (ordena + tempo/km por estrada, 1 ação no servidor); "Melhor ordem" e "Calcular tempo pela estrada" saíram. Se a estrada falhar (cota/rede), a ordem vale e a tela usa o aproximado.
+- otimizar(): custo sem arredondar + desempate por quem chega antes (volta à base "perto→longe" e "longe→perto" custavam o mesmo e saía ao acaso). Teste com as coordenadas reais do caso.
+- NÃO verificado: resposta real do Geoapify Routing na produção; webkit-360 do e2e de rota oscila no trecho sem sinal (já existia).
+- Próximos PRs, em ordem: microfone (6) · ícones PWA (7) · fotos (vários prints) · fluxo conferência→mapa→arrastar (2) · Feita/Não feita/Depois/Exibir rota (3) · Fechar o dia (4) · entrada mais completa (5).
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

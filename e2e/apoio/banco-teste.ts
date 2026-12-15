@@ -11,7 +11,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "../../lib/db/schema";
 import { criarAuth } from "../../lib/auth/config";
 import { criarConta } from "../../lib/auth/conta";
-import { E2E, PROJETOS, usuarioBloqueio, usuarioLinha, usuarioMapa, usuarioMotorista, usuarioRota } from "./dados";
+import { E2E, PROJETOS, usuarioBloqueio, usuarioFotos, usuarioLinha, usuarioMapa, usuarioMotorista, usuarioRota } from "./dados";
 
 async function main() {
   const pg = await PGlite.create();
@@ -23,6 +23,7 @@ async function main() {
     await criarConta(auth, { usuario: usuarioBloqueio(p), nome: "Bloqueio Exemplo", senha: E2E.senha });
     await criarConta(auth, { usuario: usuarioMapa(p), nome: "Mapa Exemplo", senha: E2E.senha });
     await criarConta(auth, { usuario: usuarioRota(p), nome: "Rota Exemplo", senha: E2E.senha });
+    await criarConta(auth, { usuario: usuarioFotos(p), nome: "Fotos Exemplo", senha: E2E.senha });
     await criarConta(auth, { usuario: usuarioLinha(p), nome: "Linha Exemplo", senha: E2E.senha });
   }
 

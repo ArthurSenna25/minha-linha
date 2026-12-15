@@ -4,6 +4,9 @@ import { z } from "zod";
 import { getSessao } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { reservarCreditos } from "@/lib/geo/cota";
+import { buscarEndereco, ErroGeo } from "@/lib/geo/geoapify";
+import { lerAjustes, salvarBase } from "@/lib/geo/geocodificar";
+import { textoDeBusca } from "@/lib/geo/normalizar";
 import { buscarEstrada, creditosEstrada, MAX_PONTOS_ESTRADA, type Perna } from "@/lib/geo/estrada";
 import { usuario } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
@@ -75,33 +78,101 @@ const estradaSchema = z.object({ linhaId: z.uuid(), ids: z.array(z.uuid()).min(1
 export type ResultadoEstrada = { ok: true; ids: string[]; pernas: Perna[] } | { ok: false; erro: string };
 
 /**
- * Tempo e km reais por estrada para a ordem na tela (1 chamada ao Geoapify, com
- * cota do dia). Coordenadas vêm do banco, nunca do navegador. Só informa: não muda a ordem.
+ * Tempo e km reais por estrada para uma ordem (1 chamada ao Geoapify, com cota do dia).
+ * Coordenadas vêm do banco, nunca do navegador. Só informa: não muda a ordem.
  */
-export async function estradaAcao(dados: unknown): Promise<ResultadoEstrada> {
-  const sessao = await getSessao();
-  if (!sessao) return { ok: false, erro: "Sua sessão acabou. Entre de novo." };
-  const v = estradaSchema.safeParse(dados);
-  if (!v.success) return { ok: false, erro: "Pedido inválido." };
-  const db = getDb();
-  const todas = await lerPontos(db, sessao.user.id, v.data.linhaId);
-  const [u] = await db.select({ lat: usuario.baseLat, lng: usuario.baseLng }).from(usuario).where(eq(usuario.id, sessao.user.id));
+async function porEstrada(db: ReturnType<typeof getDb>, usuarioId: string, linhaId: string, idsPedidos: string[]): Promise<ResultadoEstrada> {
+  const todas = await lerPontos(db, usuarioId, linhaId);
+  const [u] = await db.select({ lat: usuario.baseLat, lng: usuario.baseLng }).from(usuario).where(eq(usuario.id, usuarioId));
   if (!todas || u?.lat == null || u.lng == null) return { ok: false, erro: "Falta a base ou a linha." };
   const porId = new Map(todas.map((p) => [p.id, p]));
-  const ordem = v.data.ids.flatMap((id) => {
+  const ordem = idsPedidos.flatMap((id) => {
     const p = porId.get(id);
     return p && p.lat != null && p.lng != null ? [{ id, lat: p.lat, lng: p.lng }] : [];
   });
   if (!ordem.length) return { ok: false, erro: "Nenhuma parada com ponto no mapa." };
+  if (ordem.length > MAX_PONTOS_ESTRADA - 2) return { ok: false, erro: "Paradas demais para o tempo pela estrada. Usando o aproximado." };
   const base = { lat: u.lat, lng: u.lng };
   const pontos = [base, ...ordem, base];
   try {
-    if (!(await reservarCreditos(db, sessao.user.id, creditosEstrada(pontos.length))))
+    if (!(await reservarCreditos(db, usuarioId, creditosEstrada(pontos.length))))
       return { ok: false, erro: "O limite de mapas do dia acabou. Usando o tempo aproximado." };
     const pernas = await buscarEstrada(pontos);
     return pernas ? { ok: true, ids: ordem.map((o) => o.id), pernas } : { ok: false, erro: "Não consegui o tempo real agora." };
   } catch (e) {
     console.error("[estrada] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false, erro: "Não consegui o tempo real agora. Usando o aproximado." };
+  }
+}
+
+/** Depois de mexer na ordem à mão: tempo real da ordem que está na tela. */
+export async function estradaAcao(dados: unknown): Promise<ResultadoEstrada> {
+  const sessao = await getSessao();
+  if (!sessao) return { ok: false, erro: "Sua sessão acabou. Entre de novo." };
+  const v = estradaSchema.safeParse(dados);
+  if (!v.success) return { ok: false, erro: "Pedido inválido." };
+  return porEstrada(getDb(), sessao.user.id, v.data.linhaId, v.data.ids);
+}
+
+export type ResultadoCalcular =
+  | { ok: true; resumo: ResumoOtimizacao; estrada: ResultadoEstrada }
+  | { ok: false; erro: string };
+
+/**
+ * "Calcular rota": UM toque ordena as paradas pendentes (nosso código) e já traz
+ * o tempo e o km reais por estrada da ordem nova. Se a estrada falhar, a ordem vale
+ * e a tela usa o tempo aproximado.
+ */
+export async function calcularRotaAcao(dados: unknown): Promise<ResultadoCalcular> {
+  const sessao = await getSessao();
+  if (!sessao) return { ok: false, erro: "Sua sessão acabou. Entre de novo." };
+  const v = otimizarSchema.safeParse(dados);
+  if (!v.success) return { ok: false, erro: "Horário de saída inválido." };
+  const db = getDb();
+  try {
+    const resumo = await otimizarLinha(db, sessao.user.id, v.data.linhaId, v.data);
+    if (!resumo) return { ok: false, erro: "Não consegui calcular essa rota." };
+    const ordenadas = await lerPontos(db, sessao.user.id, v.data.linhaId);
+    const estrada = await porEstrada(db, sessao.user.id, v.data.linhaId, (ordenadas ?? []).map((p) => p.id));
+    return { ok: true, resumo, estrada };
+  } catch (e) {
+    console.error("[calcular] falha:", e instanceof Error ? e.message : "erro");
+    return { ok: false, erro: "Não consegui calcular agora. A ordem atual continua." };
+  }
+}
+
+const saidaSchema = z.object({
+  endereco: z.string().trim().max(200),
+  cidade: z.string().trim().max(80),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+});
+export type ResultadoSaida = { ok: true; endereco: string } | { ok: false; erro: string };
+
+/** De onde o motorista sai hoje: endereço digitado ou posição do celular. Vira a base dele. */
+export async function salvarSaidaAcao(dados: unknown): Promise<ResultadoSaida> {
+  const sessao = await getSessao();
+  if (!sessao) return { ok: false, erro: "Sua sessão acabou. Entre de novo." };
+  const v = saidaSchema.safeParse(dados);
+  if (!v.success) return { ok: false, erro: "Confira o endereço de saída." };
+  const { endereco, cidade, lat, lng } = v.data;
+  const db = getDb();
+  const id = sessao.user.id;
+  if (lat != null && lng != null) {
+    await salvarBase(db, id, { lat, lng, endereco: "Onde estou agora" });
+    return { ok: true, endereco: "Onde estou agora" };
+  }
+  if (!endereco) return { ok: false, erro: "Escreva a rua e o número de onde você sai." };
+  if (!(await reservarCreditos(db, id, 1))) return { ok: false, erro: "A busca de endereços acabou por hoje. Use “Onde estou agora”." };
+  try {
+    const atual = await lerAjustes(db, id);
+    const a = await buscarEndereco(textoDeBusca(endereco, cidade), atual.base ?? undefined);
+    if (!a) return { ok: false, erro: "Não achei esse endereço. Confira a rua, o número e a cidade." };
+    const nome = a.enderecoFormatado || endereco;
+    await salvarBase(db, id, { lat: a.lat, lng: a.lng, endereco: nome });
+    return { ok: true, endereco: nome };
+  } catch (e) {
+    if (!(e instanceof ErroGeo)) console.error("[saida] falha:", e instanceof Error ? e.message : "erro");
+    return { ok: false, erro: "Não consegui buscar agora. Tente de novo daqui a pouco." };
   }
 }

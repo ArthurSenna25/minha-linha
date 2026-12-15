@@ -9,7 +9,8 @@ import type { ParadaRota } from "@/lib/linha/linha";
 import { minutosDoRelogio, planejar, relogio, type Previsao } from "@/lib/rota/otimizar";
 import { paraPlano } from "@/lib/rota/plano";
 import type { Perna } from "@/lib/geo/estrada";
-import { estradaAcao, iniciarRotaAcao, otimizarAcao, reordenarAcao } from "./acoes";
+import { calcularRotaAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
+import { Saida } from "./saida";
 
 const SAIDA_PADRAO = "08:00";
 const CHAVE_SAIDA = "ml:saida";
@@ -17,7 +18,7 @@ const CHAVE_SAIDA = "ml:saida";
 interface Props {
   linhaId: string;
   paradas: ParadaRota[];
-  base: { lat: number; lng: number } | null;
+  base: { lat: number; lng: number; endereco: string } | null;
   status: "rascunho" | "montada" | "em_rota" | "encerrada";
 }
 
@@ -54,7 +55,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
   );
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const saida = escolhida ?? (guardada && minutosDoRelogio(guardada) != null ? guardada : SAIDA_PADRAO);
-  const [otimizando, setOtimizando] = useState(false);
+  const [calculando, setCalculando] = useState(false);
   const [iniciando, setIniciando] = useState(false);
 
   // Ordem na tela: a que o motorista acabou de mudar (até o servidor confirmar) ou a do banco.
@@ -117,9 +118,8 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
 
   const inicioMin = minutosDoRelogio(saida) ?? 8 * 60;
   const [estrada, setEstrada] = useState<{ chave: string; pernas: Perna[] } | null>(null);
-  const [buscandoEstrada, setBuscandoEstrada] = useState(false);
   const paraOPlano = useMemo(() => paraPlano(paradas), [paradas]);
-  const chaveOrdem = paraOPlano.map((p) => p.id).join(",");
+  const chaveOrdem = `${base?.lat},${base?.lng}|${paraOPlano.map((p) => p.id).join(",")}`;
   // Tempo real só vale para a ordem em que foi pedido; mudou a ordem, volta ao aproximado.
   const pernasReais = estrada && base && estrada.chave === chaveOrdem ? estrada.pernas : undefined;
   const plano = useMemo(() => planejar(paraOPlano, base, inicioMin, base, pernasReais), [paraOPlano, base, inicioMin, pernasReais]);
@@ -151,25 +151,18 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
     router.push(`/linha/${linhaId}/rota`);
   }
 
-  async function tempoReal() {
-    setBuscandoEstrada(true);
+  async function calcular() {
+    setCalculando(true);
     setAviso(null);
-    const r = await estradaAcao({ linhaId, ids: paraOPlano.map((p) => p.id) }).catch(() => ({ ok: false as const, erro: "Sem conexão agora. Usando o tempo aproximado." }));
-    setBuscandoEstrada(false);
-    if (!r.ok) return setAviso(r.erro);
-    setEstrada({ chave: r.ids.join(","), pernas: r.pernas });
-  }
-
-  async function melhorOrdem() {
-    setOtimizando(true);
-    setAviso(null);
-    const r = await otimizarAcao({ linhaId, inicioMin }).catch(() => ({ ok: false as const, erro: "Sem conexão agora. A ordem atual continua." }));
-    setOtimizando(false);
+    const r = await calcularRotaAcao({ linhaId, inicioMin }).catch(() => ({ ok: false as const, erro: "Sem conexão agora. A ordem atual continua." }));
+    setCalculando(false);
     if (!r.ok) return setAviso(r.erro);
     const { kmAntes, kmDepois, semPonto } = r.resumo;
+    if (r.estrada.ok) setEstrada({ chave: `${base?.lat},${base?.lng}|${r.estrada.ids.join(",")}`, pernas: r.estrada.pernas });
     const economia = Math.round(kmAntes - kmDepois);
     setAviso(
-      (economia >= 1 ? `Pronto: de ${Math.round(kmAntes)} km para ${Math.round(kmDepois)} km (aproximado).` : "A ordem já estava boa.") +
+      (economia >= 1 ? `Pronto: de ${Math.round(kmAntes)} km para ${Math.round(kmDepois)} km.` : "Pronto: a ordem já estava boa.") +
+        (r.estrada.ok ? "" : ` ${r.estrada.erro}`) +
         (semPonto ? ` ${semPonto} sem ponto no mapa ${semPonto === 1 ? "ficou" : "ficaram"} no fim.` : ""),
     );
     router.refresh();
@@ -194,14 +187,10 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
             {aviso}
           </p>
         ) : null}
-        {!base ? (
-          <p className="text-apoio">
-            Falta dizer de onde você sai. <Link href="/ajustes" className="font-semibold underline underline-offset-4">Definir minha base</Link>
-          </p>
-        ) : null}
       </header>
 
       <section className="flex flex-col gap-3 rounded-lg border-2 border-border p-4" aria-label="Horário e ordem">
+        <Saida atual={base ? base.endereco || "Posição salva" : null} onSalvou={() => router.refresh()} />
         <label className="flex items-center justify-between gap-3 text-corpo-forte">
           Saio às
           <input
@@ -217,23 +206,17 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
             {plano.voltaMin != null ? <> · volta às <strong>{relogio(plano.voltaMin)}</strong></> : <> · termina às <strong>{relogio(plano.fimMin)}</strong></>}
             {plano.atrasadas ? ` · ${plano.atrasadas} ${plano.atrasadas === 1 ? "chega atrasada" : "chegam atrasadas"}` : ""}
             <span className="block text-apoio text-ink-muted">
-              {pernasReais ? "Tempos pela estrada (mais 5 min por parada)." : "Tempos aproximados (estrada de cidade pequena, 5 min por parada)."}
+              {pernasReais ? "Tempos pela estrada (mais 5 min por parada)." : "Tempos aproximados. Toque em “Calcular rota” para ordenar e medir pela estrada."}
             </span>
           </p>
         ) : null}
         {base ? (
-          <Button variant="secondary" loading={otimizando} loadingLabel="Pensando na ordem…" onClick={() => void melhorOrdem()} disabled={plano.previsoes.length < 2}>
-            Melhor ordem
+          <Button variant="secondary" loading={calculando} loadingLabel="Calculando a rota…" onClick={() => void calcular()} disabled={plano.previsoes.length < 2}>
+            Calcular rota
           </Button>
-        ) : null}
-        {base && plano.previsoes.length ? (
-          <Button variant="text" loading={buscandoEstrada} loadingLabel="Calculando…" onClick={() => void tempoReal()}>
-            {pernasReais ? "Calcular de novo pela estrada" : "Calcular tempo pela estrada"}
-          </Button>
-        ) : null}
-        {!base ? (
-          <p className="text-apoio">Para sugerir a ordem, diga de onde você sai em Ajustes.</p>
-        ) : null}
+        ) : (
+          <p className="text-apoio">Diga de onde você sai para calcular a rota.</p>
+        )}
       </section>
 
       <Button variant="primary" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
