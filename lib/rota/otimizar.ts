@@ -44,17 +44,21 @@ export function planejar(
   origem: Ponto | null,
   inicioMin: number,
   destino: Ponto | null = origem,
+  /** Trechos reais por estrada (origem→1ª, 1ª→2ª, …, última→destino). Sem isso, estimativa. */
+  pernas?: { km: number; min: number }[],
 ): Plano {
   let agora = inicioMin;
   let km = 0;
   let pos: Ponto | null = origem;
   let atrasadas = 0;
   const previsoes: Previsao[] = [];
+  let t = 0;
   for (const p of ordem) {
     if (pos) {
-      const d = distanciaRuaKm(pos, p);
+      const real = pernas?.[t++];
+      const d = real ? real.km : distanciaRuaKm(pos, p);
       km += d;
-      agora += minutosDeKm(d);
+      agora += real ? real.min : minutosDeKm(d);
     }
     const chegadaMin = Math.round(agora);
     const esperaMin = p.janelaDe != null && agora < p.janelaDe ? Math.round(p.janelaDe - agora) : 0;
@@ -68,9 +72,10 @@ export function planejar(
   const fimMin = Math.round(agora);
   let voltaMin: number | null = null;
   if (pos && destino && ordem.length) {
-    const d = distanciaRuaKm(pos, destino);
+    const real = pernas?.[t];
+    const d = real ? real.km : distanciaRuaKm(pos, destino);
     km += d;
-    voltaMin = Math.round(agora + minutosDeKm(d));
+    voltaMin = Math.round(agora + (real ? real.min : minutosDeKm(d)));
   }
   return { previsoes, km: Math.round(km * 10) / 10, fimMin, voltaMin, atrasadas };
 }

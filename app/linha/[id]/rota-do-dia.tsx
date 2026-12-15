@@ -8,7 +8,8 @@ import { Mapa, type Pino } from "@/components/mapa/mapa";
 import type { ParadaRota } from "@/lib/linha/linha";
 import { minutosDoRelogio, planejar, relogio, type Previsao } from "@/lib/rota/otimizar";
 import { paraPlano } from "@/lib/rota/plano";
-import { iniciarRotaAcao, otimizarAcao, reordenarAcao } from "./acoes";
+import type { Perna } from "@/lib/geo/estrada";
+import { estradaAcao, iniciarRotaAcao, otimizarAcao, reordenarAcao } from "./acoes";
 
 const SAIDA_PADRAO = "08:00";
 const CHAVE_SAIDA = "ml:saida";
@@ -115,7 +116,13 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
   }
 
   const inicioMin = minutosDoRelogio(saida) ?? 8 * 60;
-  const plano = useMemo(() => planejar(paraPlano(paradas), base, inicioMin, base), [paradas, base, inicioMin]);
+  const [estrada, setEstrada] = useState<{ chave: string; pernas: Perna[] } | null>(null);
+  const [buscandoEstrada, setBuscandoEstrada] = useState(false);
+  const paraOPlano = useMemo(() => paraPlano(paradas), [paradas]);
+  const chaveOrdem = paraOPlano.map((p) => p.id).join(",");
+  // Tempo real só vale para a ordem em que foi pedido; mudou a ordem, volta ao aproximado.
+  const pernasReais = estrada && base && estrada.chave === chaveOrdem ? estrada.pernas : undefined;
+  const plano = useMemo(() => planejar(paraOPlano, base, inicioMin, base, pernasReais), [paraOPlano, base, inicioMin, pernasReais]);
   const previsao = useMemo(() => new Map<string, Previsao>(plano.previsoes.map((x) => [x.id, x])), [plano]);
 
   function mudarSaida(v: string) {
@@ -142,6 +149,15 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
       return setAviso("Não consegui começar agora. Tente de novo.");
     }
     router.push(`/linha/${linhaId}/rota`);
+  }
+
+  async function tempoReal() {
+    setBuscandoEstrada(true);
+    setAviso(null);
+    const r = await estradaAcao({ linhaId, ids: paraOPlano.map((p) => p.id) }).catch(() => ({ ok: false as const, erro: "Sem conexão agora. Usando o tempo aproximado." }));
+    setBuscandoEstrada(false);
+    if (!r.ok) return setAviso(r.erro);
+    setEstrada({ chave: r.ids.join(","), pernas: r.pernas });
   }
 
   async function melhorOrdem() {
@@ -200,16 +216,24 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
             Previsão: <strong>{Math.round(plano.km)} km</strong>
             {plano.voltaMin != null ? <> · volta às <strong>{relogio(plano.voltaMin)}</strong></> : <> · termina às <strong>{relogio(plano.fimMin)}</strong></>}
             {plano.atrasadas ? ` · ${plano.atrasadas} ${plano.atrasadas === 1 ? "chega atrasada" : "chegam atrasadas"}` : ""}
-            <span className="block text-apoio text-ink-muted">Tempos aproximados (estrada de cidade pequena, 5 min por parada).</span>
+            <span className="block text-apoio text-ink-muted">
+              {pernasReais ? "Tempos pela estrada (mais 5 min por parada)." : "Tempos aproximados (estrada de cidade pequena, 5 min por parada)."}
+            </span>
           </p>
         ) : null}
         {base ? (
           <Button variant="secondary" loading={otimizando} loadingLabel="Pensando na ordem…" onClick={() => void melhorOrdem()} disabled={plano.previsoes.length < 2}>
             Melhor ordem
           </Button>
-        ) : (
+        ) : null}
+        {base && plano.previsoes.length ? (
+          <Button variant="text" loading={buscandoEstrada} loadingLabel="Calculando…" onClick={() => void tempoReal()}>
+            {pernasReais ? "Calcular de novo pela estrada" : "Calcular tempo pela estrada"}
+          </Button>
+        ) : null}
+        {!base ? (
           <p className="text-apoio">Para sugerir a ordem, diga de onde você sai em Ajustes.</p>
-        )}
+        ) : null}
       </section>
 
       <Button variant="primary" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
