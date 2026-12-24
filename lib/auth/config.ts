@@ -41,6 +41,8 @@ export function criarAuth(db: BancoPg, { secret, baseURL }: OpcoesAuth) {
         baseLng: { type: "number", required: false, input: false },
         baseEndereco: { type: "string", required: false, input: false },
         bloqueadoEm: { type: "date", required: false, input: false },
+        administrador: { type: "boolean", required: false, defaultValue: false, input: false },
+        criadaPorConvite: { type: "boolean", required: false, defaultValue: false, input: false },
       },
     },
     session: {

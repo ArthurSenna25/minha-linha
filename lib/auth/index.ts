@@ -4,22 +4,25 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { sessao as tabelaSessao } from "@/lib/db/schema";
-import { criarAuth, type Auth } from "./config";
+import { criarAuth, type Auth, type OpcoesAuth } from "./config";
 import { escolherLimitador, type Limitador } from "./limite";
 import { SESSAO_ANOTA_MS } from "./regras";
-import { sessaoVale } from "./sessao";
+import { passouDoPrazoDeGestor, sessaoVale } from "./sessao";
 
 let auth: Auth | undefined;
 let limitador: Limitador | undefined;
 
-/** Lazy: o build não precisa de banco nem de segredo. */
-export function getAuth(): Auth {
-  if (auth) return auth;
+export function opcoesAuth(): OpcoesAuth {
   const secret = process.env.BETTER_AUTH_SECRET;
   const baseURL = process.env.BETTER_AUTH_URL;
   if (!secret || secret.length < 32) throw new Error("BETTER_AUTH_SECRET ausente ou curto (mín. 32)");
   if (!baseURL) throw new Error("BETTER_AUTH_URL não configurada");
-  auth = criarAuth(getDb(), { secret, baseURL });
+  return { secret, baseURL };
+}
+
+/** Lazy: o build não precisa de banco nem de segredo. */
+export function getAuth(): Auth {
+  auth ??= criarAuth(getDb(), opcoesAuth());
   return auth;
 }
 
@@ -38,7 +41,7 @@ export async function getSessao() {
   const s = await getAuth().api.getSession({ headers: comCookies });
   if (!s) return null;
   const agora = Date.now();
-  if (!sessaoVale(s, agora)) return null;
+  if (!sessaoVale(s, agora) || (await passouDoPrazoDeGestor(getDb(), s, agora))) return null;
   // Anota o uso no máximo uma vez por dia: é daí que sai o "30 dias sem usar".
   if (agora - s.session.updatedAt.getTime() > SESSAO_ANOTA_MS)
     await getDb()

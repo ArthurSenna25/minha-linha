@@ -1,6 +1,6 @@
 # PROGRESS — Minha Linha (manter ≤ 40 linhas; o Claude lê só isto ao retomar)
 
-**Nível:** N2 + IA · **Fase atual:** piloto (ajustes do motorista) · **Atualizado:** 24/12/2026
+**Nível:** N4 + IA (ADR-011) · **Fase atual:** piloto (ajustes do motorista) · **Atualizado:** 24/12/2026
 
 ## Feito
 - Planejamento: PLANO-MESTRE, PRODUCT, ADRS, UX-E-USABILIDADE, prompts.
@@ -180,7 +180,16 @@
 - Tabela nova: classificar em `lib/db/trava.test.ts` (o teste quebra até isso ser feito).
 - Verificado: Vitest, build, 58 e2e (Chromium 360/390), Postgres 16 com dono sem superusuário (aplica, desfaz, reaplica). Custo medido com atraso simulado: de 7 a 30 ms por tela.
 - NÃO verificado: celular real, WebKit.
-- Próximo: entrega B (empresa, vínculo, papéis e convites).
+
+## Papéis e convites por tela (24/12) — ADR-011, entrega B
+- `/empresas` (administrador), `/pessoas/[empresa]` (convidar, confirmar, mudar papel, desligar), `/convite/[código]` (aceitar com conta nova ou com a que já tem). "Sair da empresa" fica nos Ajustes.
+- Migração 0006: `empresa`, `vinculo`, `link_acesso`, regras em `privado.*`. Aplicar ANTES de publicar o app; para desfazer, voltar o app antes do SQL. O código fica em `lib/acesso`.
+- Primeiro administrador, uma vez só: `pnpm conta:admin -- --usuario x --nome "X"`.
+- Administrador, despachante e responsável entram de novo a cada 12 horas; motorista continua em 90 dias. Despachante e responsável só montam linha própria se também forem motoristas.
+- Lição: não trocar um formulário depois de a tela abrir (a tela Entrar perdia o que já tinha sido digitado).
+- Verificado: Vitest, build, e2e do convite ao desligamento (Chromium 360/390), Postgres 16 com dono sem superusuário (aplica, desfaz, reaplica, tentativas de furar recusadas).
+- NÃO verificado: celular real, WebKit, WhatsApp de verdade.
+- Próximo: entrega C (senha esquecida, histórico de acessos, segundo código, acesso parado). O painel do despachante já pode usar empresa e papéis.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.

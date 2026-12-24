@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
-import { Button, Icon, TextField } from "@/components/ui";
+import { AvisoErro, Button, TextField } from "@/components/ui";
 import { entrar, type EstadoEntrar } from "./acoes";
 
 function BotaoEntrar() {
@@ -14,10 +14,17 @@ function BotaoEntrar() {
   );
 }
 
+const nada = () => () => {};
+const conviteDoEndereco = () => new URLSearchParams(location.search).get("convite") ?? "";
+
 export function FormularioEntrar() {
+  // Vindo de um convite, o código segue junto para voltar a ele (o servidor valida). Lido aqui
+  // para a tela continuar estática: trocar o formulário depois apagaria o que já foi digitado.
+  const convite = useSyncExternalStore(nada, conviteDoEndereco, () => "");
   const [estado, acao] = useActionState<EstadoEntrar, FormData>(entrar, {});
   return (
     <form action={acao} className="flex flex-col gap-5" noValidate>
+      {convite ? <input type="hidden" name="convite" value={convite} /> : null}
       <TextField
         label="Usuário"
         name="usuario"
@@ -29,16 +36,7 @@ export function FormularioEntrar() {
         hint="O usuário que você recebeu, sem espaço."
       />
       <TextField label="Senha" name="senha" id="senha" type="password" autoComplete="current-password" />
-      {estado.erro ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-md p-3 text-lg font-semibold"
-          style={{ background: "var(--nao-deu-tint)", color: "var(--nao-deu-ink)", border: "2px solid var(--nao-deu)" }}
-        >
-          <Icon name="x" size={24} />
-          {estado.erro}
-        </p>
-      ) : null}
+      {estado.erro ? <AvisoErro>{estado.erro}</AvisoErro> : null}
       <BotaoEntrar />
     </form>
   );

@@ -1,3 +1,4 @@
+export { AvisoErro } from "./aviso-erro";
 export { Button, type ButtonProps } from "./button";
 export { TypeChip, type TypeChipProps } from "./type-chip";
 export { StopCard, type StopCardProps } from "./stop-card";

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { convitesEsperando, minhasEmpresas } from "@/lib/acesso/acesso";
+import { NOME_PAPEL, papeisQuePodeDar, podeMontarLinha } from "@/lib/acesso/regras";
 import { exigirSessao } from "@/lib/auth";
 import { comoUsuario } from "@/lib/db/como-usuario";
 import { ApagarLinha } from "@/app/linha/apagar-linha";
@@ -16,16 +19,30 @@ const botao = (variante: "primary" | "secondary") => `ml-btn ml-btn--${variante}
 
 async function Painel() {
   const { user } = await exigirSessao();
+  if (user.administrador) redirect("/empresas");
   const primeiroNome = user.name.split(" ")[0];
   // A limpeza dos 3 dias roda aqui, só nas linhas de quem abriu. Se falhar, o Início abre igual.
   await comoUsuario(user.id, (db) => limparLinhasVencidas(db, user.id)).catch((e) => console.error("[limpeza] falha:", e instanceof Error ? e.message : "erro"));
-  const { hoje, historico, abertas } = await comoUsuario(user.id, async (db) => {
+  const { hoje, historico, abertas, empresas, esperando } = await comoUsuario(user.id, async (db) => {
     const hoje = await linhaDeHoje(db, user.id);
-    return { hoje, historico: await diasFechados(db, user.id), abertas: await linhasAbertas(db, user.id, hoje?.id) };
+    return { hoje, historico: await diasFechados(db, user.id), abertas: await linhasAbertas(db, user.id, hoje?.id), empresas: await minhasEmpresas(db, user.id), esperando: await convitesEsperando(db) };
   });
+  const montar = podeMontarLinha(empresas.flatMap((e) => e.papeis), false);
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-metrica">Olá, {primeiroNome}</h1>
+      {esperando.map((c, i) => (
+        <p key={i} role="status" className="rounded-lg border-2 border-border p-4 text-corpo">
+          Falta {c.convidou ?? "a empresa"} confirmar que é você para liberar o acesso de {NOME_PAPEL[c.papel].toLowerCase()} da <strong>{c.empresa}</strong>.
+        </p>
+      ))}
+      {empresas
+        .filter((e) => papeisQuePodeDar(e.papeis).length)
+        .map((e) => (
+          <Link key={e.id} href={`/pessoas/${e.id}`} className={botao(montar ? "secondary" : "primary")}>
+            <span className="ml-btn__label">Pessoas da {e.nome}</span>
+          </Link>
+        ))}
       {abertas.map((a) => (
         <section key={a.id} aria-label="Linha aberta" className="flex flex-col gap-3 rounded-lg border-2 border-border p-4">
           <p className="text-corpo">
@@ -56,15 +73,17 @@ async function Painel() {
           <Link href={`/linha/${hoje.id}`} className={botao(hoje.status === "em_rota" ? "secondary" : "primary")}>
             <span className="ml-btn__label">Ver minha linha</span>
           </Link>
-          <Link href="/linha/nova" className={botao("secondary")}>
-            <span className="ml-btn__label">Montar outra linha</span>
-          </Link>
+          {montar ? (
+            <Link href="/linha/nova" className={botao("secondary")}>
+              <span className="ml-btn__label">Montar outra linha</span>
+            </Link>
+          ) : null}
         </div>
-      ) : (
+      ) : montar ? (
         <Link href="/linha/nova" className={botao("primary")}>
           <span className="ml-btn__label">Montar minha linha</span>
         </Link>
-      )}
+      ) : null}
       {historico.length ? (
         <section aria-label="Dias anteriores" className="flex flex-col gap-2">
           <h2 className="text-rotulo text-ink-muted">Dias anteriores</h2>

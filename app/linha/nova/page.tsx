@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { podeMontar } from "@/lib/acesso/acesso";
 import { exigirSessao } from "@/lib/auth";
+import { comoUsuario } from "@/lib/db/como-usuario";
 import { MontarLinha } from "./montar";
 
 export const metadata: Metadata = { title: "Nova linha · Minha Linha" };
 
 async function Nova() {
   const { user } = await exigirSessao();
+  if (!(await comoUsuario(user.id, (db) => podeMontar(db, user)))) redirect("/inicio");
   return <MontarLinha usuarioId={user.id} />;
 }
 

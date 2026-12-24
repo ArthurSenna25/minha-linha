@@ -43,6 +43,13 @@
       "when": 1798120182752,
       "tag": "0005_trava_por_usuario",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798121491755,
+      "tag": "0006_empresas_e_papeis",
+      "breakpoints": true
     }
   ]
 }
