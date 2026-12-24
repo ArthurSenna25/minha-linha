@@ -203,6 +203,14 @@
 - NÃO verificado: aparelho real, WebKit, tempo de salvar em Postgres, lista de verdade da empresa (o formato é suposto; arquivo do Excel precisa ser copiado e colado ou salvo como CSV).
 - Falta (fase 4): fim do dia do despachante (relatório por motorista, realocar pendência, dar baixa) e a limpeza dos dados da empresa depois de 90 dias.
 
+## Linha sem sinal, volumes e lugar no caminhão (24/12) — ADR-013
+- **Sem sinal:** recarregar ou abrir o app sem rede mostra a linha do dia guardada no celular (`/sem-sinal`), com navegação, Feita, Não deu e Volto mais tarde. Quando o sinal volta, a linha de verdade abre sozinha e envia as marcas. Substitui o item de Backlog do PR 6.
+- **Volumes e lugar no caminhão:** em destaque no cartão, acima do endereço. A IA lê a quantidade da lista; o lugar (frente, meio, fundo; esquerda, direita) é opcional. Na linha da empresa, volumes vêm do despachante (campo próprio e coluna na importação) e o lugar quem diz é o motorista. Código em `lib/linha/carga.ts`.
+- Migração 0008: `parada.volumes`, `parada.lugar` e o gatilho `parada_da_empresa` com volumes. Aplicar ANTES de publicar o app; para desfazer, voltar o app antes do SQL.
+- Se o Gemini recusar o esquema novo (400), a leitura tenta de novo sem os dois campos e deixa log.
+- Verificado: lint, tipos, Vitest, build, 70 e2e (Chromium 360/390, com a rede cortada de verdade no teste), site mudo simulado (abre a cópia em 10 s).
+- NÃO verificado: celular real, WebKit/iPhone, leitura real do Gemini com volumes e lugar, tempo de salvar no banco de produção.
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

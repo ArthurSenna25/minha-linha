@@ -11,6 +11,7 @@ import { dataPorExtenso, diasFechados, guardadaAte, limparLinhasVencidas, linhaD
 import { frasesDoDia } from "@/lib/rota/dia";
 import { sair } from "../entrar/acoes";
 import { FormSair } from "../entrar/form-sair";
+import { Copias } from "./copias";
 
 export const metadata: Metadata = { title: "Início · Minha Linha" };
 
@@ -72,8 +73,10 @@ async function Painel() {
   const dirige = empresas.some((e) => e.papeis.includes("motorista"));
   // Um botão principal por tela: com linha da empresa por fazer, o destaque é ela.
   const temDoDia = enviadas.some((l) => l.hoje && l.status !== "encerrada");
+  const doDia = [...(hoje ? [hoje] : []), ...enviadas].filter((l) => l.status !== "encerrada");
   return (
     <div className="flex flex-col gap-6">
+      <Copias usuarioId={user.id} linhas={[...doDia, ...abertas].map((l) => l.id)} />
       <h1 className="text-metrica">Olá, {primeiroNome}</h1>
       {esperando.map((c, i) => (
         <p key={i} role="status" className="rounded-lg border-2 border-border p-4 text-corpo">

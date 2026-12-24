@@ -17,8 +17,9 @@ interface Desfazer {
 /**
  * Marcas da linha: valem na tela na hora, ficam no aparelho e vão para o servidor quando há sinal.
  * Tudo o que o motorista faz na rota (inclusive "Volto mais tarde" e "Ir agora") funciona sem internet.
+ * `soGuardar`: na tela sem sinal nada é enviado; quem envia é a linha de verdade, quando abrir.
  */
-export function useMarcas(linhaId: string, doServidor: ParadaRota[]) {
+export function useMarcas(linhaId: string, doServidor: ParadaRota[], soGuardar = false) {
   const cru = useSyncExternalStore(assinarMarcas, () => lerCru(linhaId), () => null);
   const foco = useSyncExternalStore(assinarMarcas, () => lerFoco(linhaId), () => null);
   const fila = useMemo(() => lerMarcas(cru), [cru]);
@@ -29,7 +30,7 @@ export function useMarcas(linhaId: string, doServidor: ParadaRota[]) {
   // Manda as marcas guardadas, na ordem; para na primeira falha (continua na fila).
   const enviar = useCallback((): Promise<void> => {
     // Sem sinal não adianta tentar: o pedido falha e o Next ainda recarrega a página. A fila espera o "online".
-    if (!navigator.onLine) return Promise.resolve();
+    if (soGuardar || !navigator.onLine) return Promise.resolve();
     enviando.current ??= (async () => {
       for (let guarda = 0; guarda < 200; guarda++) {
         const primeira = lerMarcas(lerCru(linhaId))[0];
@@ -42,7 +43,7 @@ export function useMarcas(linhaId: string, doServidor: ParadaRota[]) {
       enviando.current = null;
     });
     return enviando.current;
-  }, [linhaId]);
+  }, [linhaId, soGuardar]);
 
   useEffect(() => {
     void enviar();

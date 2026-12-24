@@ -14,6 +14,8 @@ const ia = (p: Partial<ExtracaoIa["paradas"][number]>): ExtracaoIa => ({
       horarioAte: null,
       prioridade: false,
       observacao: null,
+      volumes: null,
+      lugar: null,
       trecho: "exemplo",
       ...p,
     },
@@ -42,6 +44,19 @@ describe("normalizarExtracao", () => {
   it("janela invertida vira só 'até' (o banco exige fim depois do início)", () => {
     const [p] = normalizarExtracao(ia({ horarioDe: "15:00", horarioAte: "10:00" }));
     expect(p).toMatchObject({ horarioDe: "", horarioAte: "10:00" });
+  });
+
+  it("volumes e lugar: só entra o que faz sentido", () => {
+    expect(normalizarExtracao(ia({ volumes: 3, lugar: "no fundo do lado esquerdo" }))[0]).toMatchObject({ volumes: 3, lugar: "fundo esquerda" });
+    expect(normalizarExtracao(ia({ volumes: 0, lugar: "em cima" }))[0]).toMatchObject({ volumes: null, lugar: "" });
+    expect(normalizarExtracao(ia({ volumes: 2.5 }))[0].volumes).toBeNull();
+  });
+
+  it("rascunho guardado antes destes campos existirem ainda salva", () => {
+    const antigo: Record<string, unknown> = { ...paradaVazia(), endereco: "Rua A, 1" };
+    delete antigo.volumes;
+    delete antigo.lugar;
+    expect(salvarLinhaSchema.parse({ paradas: [antigo] }).paradas[0]).toMatchObject({ volumes: null, lugar: "" });
   });
 
   it("corta em 90 paradas", () => {

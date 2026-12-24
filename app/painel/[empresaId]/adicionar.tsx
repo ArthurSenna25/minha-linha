@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { MAX_PARADAS } from "@/lib/ia/esquema";
+import { lerVolumes, textoDaCarga } from "@/lib/linha/carga";
 import { adivinhar, assinatura, CAMPOS, lerBytes, montarParadas, separar, type Campo as CampoDaLista, type Leitura } from "@/lib/painel/importar";
 import { paradaEmBranco, plural, textoDoHorario, type ParadaPainel } from "@/lib/painel/regras";
 import { EscolherTipo } from "./detalhe";
@@ -153,7 +154,7 @@ export function Adicionar({ empresaId, nome, jaTem, enviada, cidades, onAdiciona
                     <b>{jaTem + i + 1}</b>
                     <span>
                       <b>{p.endereco || "Sem endereço"}</b>
-                      <small>{[p.cidade, p.cliente, p.documento, textoDoHorario(p)].filter(Boolean).join(" · ")}</small>
+                      <small>{[p.cidade, p.cliente, p.documento, textoDaCarga(p.volumes, ""), textoDoHorario(p)].filter(Boolean).join(" · ")}</small>
                     </span>
                     <Tipo tipo={p.tipo} />
                   </li>
@@ -244,7 +245,13 @@ function Digitar({ cidades, erro, salvando, onGuardar, onFechar }: { cidades: st
           ))}
         </datalist>
         {campo("cliente", "Cliente", 120)}
-        {campo("documento", "Nota ou volumes", 60)}
+        <div className="pn-duo">
+          {campo("documento", "Nota ou conhecimento", 60)}
+          <label className="pn-rot">
+            Volumes
+            <input className="pn-campo" inputMode="numeric" value={p.volumes ?? ""} autoComplete="off" onChange={(ev) => setP({ ...p, volumes: lerVolumes(ev.target.value.replace(/\D/g, "").slice(0, 4)) })} />
+          </label>
+        </div>
         <div className="pn-duo">
           {campo("horarioDe", "A partir de", 5, { type: "time" })}
           {campo("horarioAte", "Até", 5, { type: "time" })}

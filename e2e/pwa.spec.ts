@@ -35,8 +35,8 @@ test.describe("service worker", () => {
       return urls;
     });
     expect(guardados).toContain("/offline.html");
-    // Nada de página ou dado: só /_next/static, ícones, mapa e tiles.
-    expect(guardados.filter((u) => !/^\/(_next\/static\/|maplibre\/|api\/tiles\/|icon-\d+\.png$|offline\.html$)/.test(u))).toEqual([]);
+    // Nada de página de usuário nem dado: só a tela sem sinal (igual para todos), /_next/static, ícones, mapa e tiles.
+    expect(guardados.filter((u) => !/^\/(_next\/static\/|maplibre\/|api\/tiles\/|icon-\d+\.png$|offline\.html$|sem-sinal$)/.test(u))).toEqual([]);
 
     await context.setOffline(true);
     await page.goto("/inicio").catch(() => undefined);

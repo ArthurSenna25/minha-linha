@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Button, TextField, TypeChip } from "@/components/ui";
 import { duvidaDa, type Parada } from "@/lib/ia/esquema";
+import { lerVolumes } from "@/lib/linha/carga";
+import { EscolherLugar } from "./escolher-lugar";
 
 interface EditarParadaProps {
   parada: Parada;
@@ -88,6 +90,9 @@ export function EditarParada({ parada, onPronto, onTirar }: EditarParadaProps) {
         ) : null}
       </div>
       <TextField label="Cliente" value={p.cliente} onChange={(e) => muda("cliente", e.target.value)} />
+
+      <TextField label="Quantos volumes (se quiser)" inputMode="numeric" autoComplete="off" value={String(p.volumes ?? "")} onChange={(e) => muda("volumes", lerVolumes(e.target.value.replace(/\D/g, "").slice(0, 4)))} />
+      <EscolherLugar legenda="Lugar no caminhão (se quiser)" lugar={p.lugar ?? ""} onLugar={(l) => muda("lugar", l)} />
 
       <fieldset className="flex flex-col gap-2">
         <legend className="ml-field__label mb-2">Horário combinado (se tiver)</legend>

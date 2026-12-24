@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BottomSheet, Button } from "@/components/ui";
+import { esquecerCopia } from "@/lib/rota/copia";
 import { contarDia, frasesDoDia, resumirDia, type ItemDoDia } from "@/lib/rota/dia";
 import { fecharDiaAcao } from "./acoes";
 import { Motivos } from "./motivos";
@@ -48,6 +49,7 @@ export function FecharDia({ linhaId, marcas, variante = "text", aberto, setAbert
     if (!(await marcas.enviarTudo())) return falhou("Sem sinal agora. Suas marcas estão guardadas no celular: feche quando o sinal voltar.");
     const res = await fecharDiaAcao(linhaId).catch(() => ({ ok: false }));
     if (!res.ok) return falhou("Não deu para fechar agora. Veja o sinal e tente de novo.");
+    esquecerCopia(linhaId);
     router.replace(`/linha/${linhaId}`);
     router.refresh();
   }

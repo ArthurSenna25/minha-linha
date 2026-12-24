@@ -5,14 +5,16 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BottomSheet, Button, Icon, StopCard, type StopStatus } from "@/components/ui";
 import { EditarParada } from "@/app/linha/editar-parada";
+import { EscolherLugar } from "@/app/linha/escolher-lugar";
 import type { Parada } from "@/lib/ia/esquema";
 import { Mapa, type Pino } from "@/components/mapa/mapa";
+import { textoDaCarga, type Lugar } from "@/lib/linha/carga";
 import type { ParadaRota } from "@/lib/linha/linha";
 import { minutosDoRelogio, planejar, relogio, type Previsao } from "@/lib/rota/previsao";
 import { paraPlano, trajetoDoDia } from "@/lib/rota/plano";
 import type { Perna } from "@/lib/geo/estrada";
 import type { ResultadoEstrada } from "@/lib/rota/estrada-linha";
-import { editarParadaAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
+import { editarParadaAcao, guardarLugarAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
 import { useAoVoltar } from "./ao-voltar";
 import { ApagarLinha } from "@/app/linha/apagar-linha";
 import { porFazer } from "@/lib/rota/dia";
@@ -213,6 +215,14 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
     router.refresh();
   }
 
+  // Linha da empresa: o motorista só diz onde pôs o volume.
+  async function guardarLugar(id: string, lugar: Lugar) {
+    setEditando(null);
+    const r = await guardarLugarAcao({ paradaId: id, lugar }).catch(() => ({ ok: false }));
+    setAviso(r.ok ? null : "Não consegui salvar o lugar no caminhão. Tente de novo.");
+    if (r.ok) router.refresh();
+  }
+
   // Atalhos de ordem na folha da parada (como o "fazer esta primeiro" dos apps de rota), para quem não quer arrastar.
   const pendentesIds = paradas.filter(porFazer).map((x) => x.id);
   async function levar(id: string, para: "primeiro" | "fim") {
@@ -352,12 +362,13 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
                 endereco={p.endereco || p.cliente || "Sem endereço"}
                 cidade={p.cidade}
                 cliente={p.endereco ? p.cliente : undefined}
+                carga={textoDaCarga(p.volumes, p.lugar) || undefined}
                 obs={resumo(p) || undefined}
               >
                 {falta && previsao.get(p.id) ? <Chegada p={previsao.get(p.id)!} janelaAte={p.janelaAte} /> : null}
-                {empresa ? null : (
-                  <button type="button" className="ml-btn ml-btn--secondary px-3" aria-label={`Editar parada ${i + 1}`} onClick={() => setEditando(p.id)}>
-                    <span className="ml-btn__label">Editar</span>
+                {empresa && !falta ? null : (
+                  <button type="button" className="ml-btn ml-btn--secondary px-2!" aria-label={empresa ? `Lugar no caminhão da parada ${i + 1}` : `Editar parada ${i + 1}`} onClick={() => setEditando(p.id)}>
+                    <span className="ml-btn__label">{empresa ? "Lugar no caminhão" : "Editar"}</span>
                   </button>
                 )}
                 {p.lat != null && p.qualidade === "aproximada" ? (
@@ -408,7 +419,8 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
         const n = paradas.findIndex((x) => x.id === editando) + 1;
         return (
           <BottomSheet open={!!alvo} title={`Parada ${n}`} onClose={() => setEditando(null)}>
-            {alvo ? (
+            {alvo && empresa ? <LugarDaParada key={alvo.id} atual={alvo.lugar} onPronto={(l) => void guardarLugar(alvo.id, l)} /> : null}
+            {alvo && !empresa ? (
               <EditarParada
                 key={alvo.id}
                 parada={{
@@ -420,12 +432,14 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
                   horarioAte: alvo.janelaAte,
                   prioridade: alvo.prioridade,
                   observacao: alvo.observacao,
+                  volumes: alvo.volumes,
+                  lugar: alvo.lugar,
                   trecho: "",
                 }}
                 onPronto={(p) => void guardarEdicao(alvo.id, p)}
               />
             ) : null}
-            {alvo && porFazer(alvo) && pendentesIds.length > 1 ? (
+            {alvo && !empresa && porFazer(alvo) && pendentesIds.length > 1 ? (
               <div className="mt-4 flex flex-col gap-2 border-t-2 border-line-subtle pt-4">
                 <p className="text-rotulo text-ink-muted">Ordem</p>
                 <div className="grid grid-cols-2 gap-2">
@@ -441,6 +455,18 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
           </BottomSheet>
         );
       })()}
+    </div>
+  );
+}
+
+function LugarDaParada({ atual, onPronto }: { atual: Lugar; onPronto: (l: Lugar) => void }) {
+  const [lugar, setLugar] = useState(atual);
+  return (
+    <div className="flex flex-col gap-4">
+      <EscolherLugar legenda="Onde está no caminhão?" lugar={lugar} onLugar={setLugar} />
+      <Button icon="check" onClick={() => onPronto(lugar)}>
+        Pronto
+      </Button>
     </div>
   );
 }
