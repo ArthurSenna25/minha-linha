@@ -93,7 +93,7 @@ export function Vitrine({ tema }: { tema: string }) {
           Sem paradas
         </Button>
         <div>
-          <Button variant="text">Pular por agora</Button>
+          <Button variant="text">Fechar o dia</Button>
         </div>
       </Bloco>
 

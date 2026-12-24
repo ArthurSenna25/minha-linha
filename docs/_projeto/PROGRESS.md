@@ -155,6 +155,15 @@
 - Segurança/LGPD/custo: nada novo guardado; coordenadas vêm do banco; só o dono; sem dependência; mais chamadas ao Routing (antes só no botão), dentro da trava do dia.
 - NÃO verificado: celular real, WebKit (só Chromium nesta rodada), leitura real da IA com o prompt novo, ordem devolvida pela galeria em cada aparelho, resposta real do Routing.
 
+## Dia do motorista (24/12): voltar depois, fechar, apagar
+- **Número fixo:** nada na tela Em rota muda a ordem. "Não deu" abre **"Volto mais tarde"** ou o motivo. Quem fica para voltar usa o status `pulada` (já existia no banco, sem migração) e aparece em "Para voltar". "Ir agora" só troca a parada atual (`ml:foco:<linha>` no aparelho). Tudo isso funciona sem sinal, na mesma fila das marcas (`usar-marcas.ts`).
+- **Fechar o dia:** primeiro "Falta marcar", com Feita / Não deu ali mesmo; só fecha depois de enviar as marcas guardadas no celular (antes elas podiam ficar presas). "Finalizado": o que ficou no alto, feitas recolhidas, e resumo por link do WhatsApp (sem serviço novo; endereço e motivo só do que ficou, número das feitas).
+- **Início:** linha dos últimos 3 dias sem fechar aparece com "Fechar agora".
+- **Apagar:** apaga de verdade (paradas e eventos em cascata), só o dono, com confirmação.
+- **Limpeza de 3 dias:** roda quando o motorista abre o Início, só nas linhas dele. Guarda por 3 dias depois do dia da linha (a de sexta aparece na segunda). `LIMPEZA_DESDE` = 24/12: as linhas de antes só saem se ele apagar.
+- Limite conhecido: quem parar de abrir o app fica com as linhas no banco; a limpeza por agendamento entra com a base de empresa e papéis.
+- NÃO verificado: celular real, WebKit (só Chromium nesta rodada), WhatsApp abrindo com lista muito longa.
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

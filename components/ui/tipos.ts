@@ -1,5 +1,5 @@
 export type Tipo = "entrega" | "coleta";
-export type StopStatus = "pendente" | "atual" | "feita" | "naodeu" | "duvidosa";
+export type StopStatus = "pendente" | "atual" | "feita" | "naodeu" | "duvidosa" | "depois";
 
 export const TIPO_ROTULO: Record<Tipo, string> = { entrega: "Entrega", coleta: "Coleta" };
 
@@ -9,6 +9,7 @@ const STATUS_ROTULO: Record<StopStatus, string> = {
   feita: "feita",
   naodeu: "não feita",
   duvidosa: "confirmar",
+  depois: "volto mais tarde",
 };
 
 /** Texto lido pelo leitor de tela no nó numerado. */

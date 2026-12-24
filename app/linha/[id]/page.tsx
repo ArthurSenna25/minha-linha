@@ -6,7 +6,7 @@ import { Icon } from "@/components/ui";
 import { exigirSessao } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { lerAjustes } from "@/lib/geo/geocodificar";
-import { dataDaLinha, dataPorExtenso, lerPontos } from "@/lib/linha/linha";
+import { dataDaLinha, dataPorExtenso, guardadaAte, lerPontos } from "@/lib/linha/linha";
 import { statusDaLinha } from "@/lib/rota/andamento";
 import { DiaFinalizado } from "./dia-finalizado";
 import { RotaDoDia } from "./rota-do-dia";
@@ -26,9 +26,11 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
   if (!paradas) notFound();
   const ajustes = await lerAjustes(db, user.id);
   const status = (await statusDaLinha(db, user.id, id)) ?? "rascunho";
+  const data = await dataDaLinha(db, user.id, id);
+  const dataExtenso = data ? dataPorExtenso(data) : "";
   if (status === "encerrada") {
-    const data = await dataDaLinha(db, user.id, id);
-    return <DiaFinalizado linhaId={id} paradas={paradas} dataExtenso={data ? dataPorExtenso(data) : ""} />;
+    const ate = data ? guardadaAte(data) : null;
+    return <DiaFinalizado linhaId={id} paradas={paradas} dataExtenso={dataExtenso} guardada={ate ? dataPorExtenso(ate) : null} />;
   }
   return (
     <>
@@ -38,7 +40,7 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
           Linha salva. Pode mudar o que quiser e salvar de novo.
         </p>
       ) : null}
-      <RotaDoDia linhaId={id} paradas={paradas} base={ajustes.base} status={status} />
+      <RotaDoDia linhaId={id} paradas={paradas} base={ajustes.base} status={status} dataExtenso={dataExtenso} />
     </>
   );
 }

@@ -71,6 +71,20 @@ describe("andamento da rota", () => {
     expect(await diasFechados(db, "u2")).toEqual([]);
   });
 
+  it("volto mais tarde: continua por fazer, não muda de número nem de ordem, e não conta como concluída", async () => {
+    const id = (await salvarLinha(db, "u1", { paradas: [par("P"), par("Q"), par("R")] }))!;
+    const antes = (await lerPontos(db, "u1", id))!;
+    expect(await marcarParada(db, "u2", { linhaId: id, paradaId: antes[0].id, situacao: "pulada" })).toBe(false);
+    expect(await marcarParada(db, "u1", { linhaId: id, paradaId: antes[0].id, situacao: "pulada" })).toBe(true);
+    const depois = (await lerPontos(db, "u1", id))!;
+    expect(depois.map((p) => [p.id, p.ordem])).toEqual(antes.map((p) => [p.id, p.ordem]));
+    expect(depois.map((p) => p.status)).toEqual(["pulada", "pendente", "pendente"]);
+    const { rows } = await pg.query<{ concluida_em: Date | null }>(`select concluida_em from parada where id='${antes[0].id}'`);
+    expect(rows[0].concluida_em).toBeNull();
+    const ev = await pg.query<{ tipo: string }>(`select tipo from evento where parada_id='${antes[0].id}'`);
+    expect(ev.rows.map((r) => r.tipo)).toEqual(["pulada"]);
+  });
+
   it("parada de outra linha não é marcada pelo id", async () => {
     const x = (await salvarLinha(db, "u1", { paradas: [par("X")] }))!;
     const y = (await salvarLinha(db, "u1", { paradas: [par("Y")] }))!;

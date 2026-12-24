@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { Icon } from "./icon";
 import { rotuloDoNo, type StopStatus } from "./tipos";
 
-/** Nó numerado da linha: pendente (anel), atual (cheio com halo), feita ✓, não deu ✕, duvidosa ?. */
+/** Nó numerado da linha: pendente (anel), atual (cheio com halo), feita ✓, não deu ✕, duvidosa ?, volto mais tarde (número em amarelo). */
 export function StopNode({ n, status = "pendente" }: { n: number; status?: StopStatus }) {
   const dentro =
     status === "feita" ? (

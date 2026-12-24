@@ -1,10 +1,11 @@
 /**
- * Marcas (feito / não deu / desfazer) guardadas no aparelho até o servidor
+ * Marcas (feita / não deu / volto mais tarde / desfazer) guardadas no aparelho até o servidor
  * confirmar: sem sinal o motorista segue e nada se perde. Só no navegador.
  */
 export interface Marca {
   paradaId: string;
-  situacao: "feita" | "nao_deu" | "pendente";
+  /** "pulada" = "volto mais tarde": continua por fazer, sem mudar de número. */
+  situacao: "feita" | "nao_deu" | "pendente" | "pulada";
   motivo?: string;
 }
 
@@ -31,6 +32,21 @@ function gravar(linhaId: string, marcas: Marca[]) {
 
 export const juntarMarca = (linhaId: string, m: Marca) => gravar(linhaId, [...lerMarcas(lerCru(linhaId)), m]);
 export const tirarPrimeiraMarca = (linhaId: string) => gravar(linhaId, lerMarcas(lerCru(linhaId)).slice(1));
+
+const chaveFoco = (linhaId: string) => `ml:foco:${linhaId}`;
+/** Parada que o motorista escolheu fazer agora ("Ir agora"). Fica só no aparelho: não mexe na ordem nem no número. */
+export const lerFoco = (linhaId: string): string | null => localStorage.getItem(chaveFoco(linhaId));
+export function guardarFoco(linhaId: string, paradaId: string | null) {
+  if (paradaId) localStorage.setItem(chaveFoco(linhaId), paradaId);
+  else localStorage.removeItem(chaveFoco(linhaId));
+  window.dispatchEvent(new Event(EVENTO));
+}
+
+/** Linha apagada: não sobra nada dela no aparelho. */
+export function esquecerLinha(linhaId: string) {
+  localStorage.removeItem(chave(linhaId));
+  localStorage.removeItem(chaveFoco(linhaId));
+}
 
 export function assinarMarcas(aviso: () => void): () => void {
   window.addEventListener(EVENTO, aviso);

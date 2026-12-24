@@ -58,6 +58,13 @@ export function StopCard({
         {"Confirmar" + (duvida ? ` · ${duvida}` : "")}
       </p>
     );
+  if (status === "depois")
+    tag = (
+      <p className="ml-tag ml-tag--duvidosa">
+        <Icon name="depois" size={20} />
+        Volto mais tarde
+      </p>
+    );
 
   return (
     <article className={cn("ml-card", `ml-card--${status}`, className)} aria-current={status === "atual" ? "step" : undefined}>
@@ -66,6 +73,8 @@ export function StopCard({
         <div className="ml-card__top">
           <TypeChip tipo={tipo} size={status === "atual" ? "lg" : "md"} />
           {status === "atual" ? <span className="ml-card__now">Próxima parada</span> : null}
+          {/* Com ✓, ✕ ou ? no lugar do número, ele aparece aqui: é por ele que se acha o volume no caminhão. */}
+          {status === "feita" || status === "naodeu" || status === "duvidosa" ? <span className="ml-card__now">Parada {n}</span> : null}
         </div>
         <p className="ml-card__address">{endereco}</p>
         <p className="ml-card__city">{cidade}</p>

@@ -18,7 +18,7 @@
 - **H6 Ir para a próxima.** *Dado* que estou em rota, *quando* toco "Abrir no Waze", *então* o Waze abre navegando até a parada (por coordenada).
 - **H7 Concluir.** *Quando* toco "Feito", a parada fica concluída, aparece "Desfazer" por 5 s e a próxima vira a atual; o progresso atualiza.
 - **H8 Não deu.** Escolho um motivo em 1 toque; a parada vai para "não feitas" do dia.
-- **H9 Pular.** A parada vai para o fim da linha, com "Desfazer".
+- **H9 Volto mais tarde.** A parada sai da frente e fica em "Para voltar", com o mesmo número (o do caminhão), com "Desfazer" e sem precisar de sinal.
 - **H10 Nova parada no meio do dia.** Falo o endereço; ela entra no fim da lista e eu arrasto para onde quiser.
 - **H11 Retomar.** *Dado* que o celular fechou o app enquanto eu usava o Waze, *quando* reabro, *então* estou na mesma parada, sem perder nada.
 - **H12 Fim do dia.** Vejo feitas/não feitas (com motivo), km estimado, tempo; compartilho um texto no WhatsApp.

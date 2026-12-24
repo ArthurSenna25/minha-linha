@@ -31,6 +31,7 @@
 .ml-node--atual { background: var(--action); color: var(--on-action); box-shadow: 0 0 0 3px var(--surface-raised), 0 0 0 6px var(--action); font-size: 24px; }
 .ml-node--feita { background: var(--feito); color: var(--on-feito); }
 .ml-node--naodeu { background: var(--nao-deu); color: var(--on-nao-deu); }
+.ml-node--depois { background: var(--duvidoso); color: var(--on-duvidoso); }
 .ml-node--duvidosa { background: var(--duvidoso); color: var(--on-duvidoso); border: 3px dashed var(--on-duvidoso); }
 
 /* ---------- StopCard ---------- */
@@ -54,6 +55,8 @@
 .ml-card--feita .ml-card__address { font-weight: 500; }
 .ml-card--naodeu { background: var(--nao-deu-tint); border-color: var(--nao-deu); box-shadow: none; }
 .ml-card--naodeu .ml-card__address, .ml-card--naodeu .ml-card__city { color: var(--nao-deu-ink); }
+.ml-card--depois { background: var(--duvidoso-tint); border-color: var(--duvidoso-ink); box-shadow: none; }
+.ml-card--depois .ml-card__address, .ml-card--depois .ml-card__city, .ml-card--depois .ml-card__obs { color: var(--duvidoso-ink); }
 .ml-card--duvidosa { background: var(--duvidoso-tint); border: 3px dashed var(--duvidoso-ink); box-shadow: none; }
 .ml-card--duvidosa .ml-card__address, .ml-card--duvidosa .ml-card__city, .ml-card--duvidosa .ml-card__obs { color: var(--duvidoso-ink); }
 
