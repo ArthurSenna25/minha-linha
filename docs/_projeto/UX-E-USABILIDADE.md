@@ -81,3 +81,11 @@ Registro: cada hesitação vira item no `PROGRESS.md` (seção "Usabilidade") co
 ## 7. Anti-padrões proibidos
 
 Menu hambúrguer com funções essenciais · confirmação "tem certeza?" para ações reversíveis · texto cinza-claro sobre branco · ícone sem rótulo · carrossel · modais em cima de modais · tutorial longo obrigatório · jargão técnico · animação que atrasa a ação · pedir permissão de GPS/microfone antes de explicar para quê (pedir no momento do uso, com frase curta).
+
+## 8. Painel do despachante (trabalho de escritório)
+
+- Serve para celular, tablet, notebook e PC, sem versão separada: no celular é uma tela por vez; do tablet em diante, motoristas e linha ficam juntos; no PC, o detalhe da parada abre ao lado.
+- Quase nada para digitar: colar a lista, conferir as colunas uma vez, inverter se vier ao contrário.
+- Tudo que se arrasta também se faz por botão ou teclado. Ação que vai para o celular do motorista tem botão próprio ("Enviar para…") e pode ser desfeita até ele começar.
+- O número da parada é a posição no caminhão: depois de enviada, nunca muda; parada nova entra no fim.
+- Problema aparece onde se resolve ("1 parada está sem endereço. Toque nela para completar").
