@@ -6,18 +6,25 @@ import { idDoUsuario } from "./registro";
 import { emailInterno, novaContaSchema } from "./regras";
 import { problemaDaSenha } from "./senha";
 
+/** O usuário escolhido já é de outra pessoa. */
+export class UsuarioEmUso extends Error {}
+
 /**
- * Cria conta de motorista direto pelo contexto do Better Auth (o cadastro
- * público está desligado). Usado só pelo script do admin e pelos testes.
+ * Cria conta direto pelo contexto do Better Auth (o cadastro público está
+ * desligado). Usado pelos scripts do admin, pelo convite e pelos testes.
  */
-export async function criarConta(auth: Auth, entrada: { usuario: string; nome: string; senha: string }) {
+export async function criarConta(
+  auth: Auth,
+  entrada: { usuario: string; nome: string; senha: string },
+  marcas: { administrador?: boolean; criadaPorConvite?: boolean } = {},
+) {
   const { usuario: nomeUsuario, nome, senha } = novaContaSchema.parse(entrada);
   const ctx = await auth.$context;
   const existente = await ctx.adapter.findOne({
     model: "user",
     where: [{ field: "username", value: nomeUsuario }],
   });
-  if (existente) throw new Error(`Já existe a conta "${nomeUsuario}".`);
+  if (existente) throw new UsuarioEmUso(`Já existe a conta "${nomeUsuario}".`);
 
   const hash = await ctx.password.hash(senha);
   const novo = await ctx.internalAdapter.createUser(
@@ -27,6 +34,7 @@ export async function criarConta(auth: Auth, entrada: { usuario: string; nome: s
       emailVerified: false,
       username: nomeUsuario,
       displayUsername: nomeUsuario,
+      ...marcas,
     },
     { method: "admin" },
   );
@@ -37,6 +45,16 @@ export async function criarConta(auth: Auth, entrada: { usuario: string; nome: s
     password: hash,
   });
   return { id: novo.id, usuario: nomeUsuario };
+}
+
+/**
+ * O primeiro administrador do app nasce por comando e só se ainda não existir nenhum:
+ * nenhuma tela cria esse acesso (ADR-011). Conta nova, separada da de uso diário.
+ */
+export async function criarAdministrador(auth: Auth, db: BancoPg, entrada: { usuario: string; nome: string; senha: string }) {
+  const [ja] = await db.select({ id: usuario.id }).from(usuario).where(eq(usuario.administrador, true)).limit(1);
+  if (ja) throw new Error("Já existe um administrador do app.");
+  return criarConta(auth, entrada, { administrador: true });
 }
 
 async function acharConta(db: BancoPg, nomeUsuario: string): Promise<string> {

@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Button, Icon, TextField } from "@/components/ui";
+import { AvisoErro, Button, Icon, TextField } from "@/components/ui";
 import { trocarSenha, type EstadoSenha } from "./acoes";
 
 function Trocar() {
@@ -35,16 +35,7 @@ export function FormularioSenha({ minimo }: { minimo: number }) {
         <input type="checkbox" checked={mostrar} onChange={(e) => setMostrar(e.target.checked)} className="size-6" />
         Mostrar as senhas
       </label>
-      {estado.erro ? (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-md p-3 text-lg font-semibold"
-          style={{ background: "var(--nao-deu-tint)", color: "var(--nao-deu-ink)", border: "2px solid var(--nao-deu)" }}
-        >
-          <Icon name="x" size={24} />
-          {estado.erro}
-        </p>
-      ) : null}
+      {estado.erro ? <AvisoErro>{estado.erro}</AvisoErro> : null}
       {estado.ok ? (
         <p role="status" className="ml-tag ml-tag--feita">
           <Icon name="check" size={24} />

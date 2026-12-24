@@ -43,6 +43,7 @@ export const statusLinha = pgEnum("status_linha", ["rascunho", "montada", "em_ro
 export const tipoParada = pgEnum("tipo_parada", ["entrega", "coleta"]);
 export const statusParada = pgEnum("status_parada", ["pendente", "feita", "nao_deu", "pulada"]);
 export const qualidadeGeo = pgEnum("qualidade_geo", ["exata", "aproximada", "confirmada_manual"]);
+export const papelEmpresa = pgEnum("papel_empresa", ["motorista", "despachante", "responsavel"]);
 export const tipoEventoSeguranca = pgEnum("tipo_evento_seguranca", [
   "entrou",
   "entrada_recusada",
@@ -55,6 +56,16 @@ export const tipoEventoSeguranca = pgEnum("tipo_evento_seguranca", [
   "senha_redefinida",
   "conta_bloqueada",
   "conta_desbloqueada",
+  "empresa_criada",
+  "empresa_suspensa",
+  "empresa_reativada",
+  "convite_criado",
+  "convite_cancelado",
+  "convite_aceito",
+  "acesso_confirmado",
+  "acesso_recusado",
+  "acesso_tirado",
+  "papel_mudado",
 ]);
 
 // ---------- Better Auth ----------
@@ -75,6 +86,10 @@ export const usuario = pgTable(
     baseEndereco: text("base_endereco"),
     /** Preenchido = conta bloqueada: não entra e as sessões abertas deixam de valer. */
     bloqueadoEm: timestamp("bloqueado_em", { withTimezone: true }),
+    /** Administrador do app: só cria e suspende empresas. Nasce por comando (`pnpm conta:admin`), nunca por tela. */
+    administrador: boolean().notNull().default(false),
+    /** A empresa só poderá gerar senha nova para conta que nasceu de um convite dela. */
+    criadaPorConvite: boolean("criada_por_convite").notNull().default(false),
     createdAt: agora("criado_em").$defaultFn(() => new Date()),
     updatedAt: agora("atualizado_em").$defaultFn(() => new Date()).$onUpdate(() => new Date()),
   },
@@ -283,12 +298,124 @@ export const eventoSeguranca = pgTable(
     id: uuid().primaryKey().defaultRandom(),
     tipo: tipoEventoSeguranca().notNull(),
     usuarioId: text("usuario_id").references(() => usuario.id, { onDelete: "set null" }),
+    /** Quem fez, quando não foi a própria pessoa (convites, papéis, desligamentos). */
+    atorId: text("ator_id").references(() => usuario.id, { onDelete: "set null" }),
+    empresaId: uuid("empresa_id").references(() => empresa.id, { onDelete: "set null" }),
     ipHmac: text("ip_hmac"),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    // Quem usa o app só acrescenta, e só em nome próprio. Ler fica com o servidor.
+    pgPolicy("evento_seguranca_anota", { for: "insert", to: appWeb, withCheck: sql`${t.atorId} = ${EU}` }),
+    index("evento_seguranca_empresa_idx").on(t.empresaId, t.criadoEm),
     index("evento_seguranca_usuario_idx").on(t.usuarioId, t.criadoEm),
     index("evento_seguranca_criado_idx").on(t.criadoEm),
+  ],
+).enableRLS();
+
+// ---------- Empresas e papéis (ADR-011) ----------
+// As regras de quem pode o quê estão nas funções `privado.*` (migração 0006) e valem
+// dentro do banco: a política recusa mesmo que o app esqueça de conferir.
+
+export const empresa = pgTable(
+  "empresa",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    nome: text().notNull(),
+    /** Preenchido = suspensa: ninguém dela abre as telas da empresa; nada é apagado. */
+    suspensaEm: timestamp("suspensa_em", { withTimezone: true }),
+    criadaPor: text("criada_por").references(() => usuario.id, { onDelete: "set null" }),
+    criadaEm: timestamp("criada_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    pgPolicy("empresa_ver", { for: "select", to: appWeb, using: sql`(select privado.sou_admin()) or privado.tenho_papel(${t.id}, '{motorista,despachante,responsavel}')` }),
+    pgPolicy("empresa_criar", { for: "insert", to: appWeb, withCheck: sql`(select privado.sou_admin()) and ${t.criadaPor} = ${EU}` }),
+    pgPolicy("empresa_mudar", { for: "update", to: appWeb, using: sql`(select privado.sou_admin())`, withCheck: sql`(select privado.sou_admin())` }),
+    check("empresa_nome", sql`length(${t.nome}) between 2 and 80`),
+  ],
+).enableRLS();
+
+/** Quem tem qual papel em qual empresa. Nunca é apagado: `ate` encerra, e o resto é a prova de quem tinha acesso. */
+export const vinculo = pgTable(
+  "vinculo",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    empresaId: uuid("empresa_id")
+      .notNull()
+      .references(() => empresa.id, { onDelete: "restrict" }),
+    usuarioId: text("usuario_id")
+      .notNull()
+      .references(() => usuario.id, { onDelete: "restrict" }),
+    papel: papelEmpresa().notNull(),
+    desde: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    ate: timestamp({ withTimezone: true }),
+    dadoPor: text("dado_por").references(() => usuario.id, { onDelete: "set null" }),
+    tiradoPor: text("tirado_por").references(() => usuario.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    pgPolicy("vinculo_ver", {
+      for: "select",
+      to: appWeb,
+      using: sql`${t.usuarioId} = ${EU} or privado.tenho_papel(${t.empresaId}, '{despachante,responsavel}') or privado.pode_dar(${t.empresaId}, ${t.papel})`,
+    }),
+    // Só liga quem aceitou um convite para este papel ou já é da empresa (troca de papel).
+    pgPolicy("vinculo_dar", {
+      for: "insert",
+      to: appWeb,
+      withCheck: sql`${t.dadoPor} = ${EU} and ${t.usuarioId} <> ${EU} and ${t.ate} is null and privado.pode_dar(${t.empresaId}, ${t.papel}) and privado.pode_ligar(${t.empresaId}, ${t.usuarioId}, ${t.papel})`,
+    }),
+    // Encerrar: a própria pessoa, ou quem poderia dar aquele papel (menos o administrador do app).
+    pgPolicy("vinculo_tirar", {
+      for: "update",
+      to: appWeb,
+      using: sql`${t.ate} is null and (${t.usuarioId} = ${EU} or (privado.pode_dar(${t.empresaId}, ${t.papel}) and not (select privado.sou_admin())))`,
+      withCheck: sql`${t.ate} is not null and ${t.tiradoPor} = ${EU}`,
+    }),
+    uniqueIndex("vinculo_ativo_uq").on(t.usuarioId, t.empresaId, t.papel).where(sql`${t.ate} is null`),
+    index("vinculo_empresa_idx").on(t.empresaId),
+  ],
+).enableRLS();
+
+/**
+ * Convite por link de uso único. Guarda só o hash do código: quem ler o banco não
+ * consegue usar o link. Não guarda telefone. Aceitar é pela função `privado.aceitar_convite`.
+ */
+export const linkAcesso = pgTable(
+  "link_acesso",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    codigoHash: text("codigo_hash").notNull().unique(),
+    empresaId: uuid("empresa_id")
+      .notNull()
+      .references(() => empresa.id, { onDelete: "restrict" }),
+    papel: papelEmpresa().notNull(),
+    nome: text().notNull(),
+    criadoPor: text("criado_por").references(() => usuario.id, { onDelete: "set null" }),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+    expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+    aceitoPor: text("aceito_por").references(() => usuario.id, { onDelete: "set null" }),
+    aceitoEm: timestamp("aceito_em", { withTimezone: true }),
+    /** Fim do convite: confirmado ("é ele"), recusado ("não é") ou cancelado antes do aceite. */
+    encerradoEm: timestamp("encerrado_em", { withTimezone: true }),
+    encerradoPor: text("encerrado_por").references(() => usuario.id, { onDelete: "set null" }),
+    confirmado: boolean().notNull().default(false),
+  },
+  (t) => [
+    pgPolicy("link_acesso_ver", { for: "select", to: appWeb, using: sql`privado.pode_dar(${t.empresaId}, ${t.papel})` }),
+    pgPolicy("link_acesso_criar", {
+      for: "insert",
+      to: appWeb,
+      withCheck: sql`${t.criadoPor} = ${EU} and ${t.aceitoPor} is null and ${t.encerradoEm} is null and ${t.expiraEm} <= now() + interval '48 hours' and privado.pode_dar(${t.empresaId}, ${t.papel})`,
+    }),
+    pgPolicy("link_acesso_encerrar", {
+      for: "update",
+      to: appWeb,
+      using: sql`${t.encerradoEm} is null and privado.pode_dar(${t.empresaId}, ${t.papel})`,
+      withCheck: sql`${t.encerradoEm} is not null and ${t.encerradoPor} = ${EU} and privado.pode_dar(${t.empresaId}, ${t.papel})`,
+    }),
+    index("link_acesso_empresa_idx").on(t.empresaId),
+    index("link_acesso_aceito_idx").on(t.aceitoPor),
+    check("link_acesso_nome", sql`length(${t.nome}) between 1 and 80`),
   ],
 ).enableRLS();
 

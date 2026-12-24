@@ -16,6 +16,11 @@ export const usuarioLinha = (projeto: string) => `linha.${sufixo(projeto)}`;
 
 export const usuarioConta = (projeto: string) => `conta.${sufixo(projeto)}`;
 
+/** Administrador do app e motorista convidado (papéis e convites). */
+export const usuarioAdmin = (projeto: string) => `painel.${sufixo(projeto)}`;
+export const usuarioConvidado = (projeto: string) => `convidado.${sufixo(projeto)}`;
+export const usuarioResponsavel = (projeto: string) => `chefe.${sufixo(projeto)}`;
+
 export const E2E = {
   portaApp: 3100,
   portaBanco: 5544,

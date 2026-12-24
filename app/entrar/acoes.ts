@@ -7,6 +7,7 @@ import { getAuth, getLimitador, getSessao } from "@/lib/auth";
 import { CODIGO_BLOQUEADA } from "@/lib/auth/config";
 import { ipDoPedido, tentarEntrar } from "@/lib/auth/entrar";
 import { faxina, idDoUsuario, registrar } from "@/lib/auth/registro";
+import { codigoSchema } from "@/lib/acesso/regras";
 import { getDb } from "@/lib/db";
 
 export interface EstadoEntrar {
@@ -39,7 +40,9 @@ export async function entrar(_anterior: EstadoEntrar, form: FormData): Promise<E
   }
   await anotar("entrou", usuario, ip);
   await faxina(getDb());
-  redirect("/inicio");
+  // Quem veio de um convite volta para ele. Só aceita um código, nunca um endereço.
+  const convite = codigoSchema.safeParse(form.get("convite"));
+  redirect(convite.success ? `/convite/${convite.data}` : "/inicio");
 }
 
 async function anotar(tipo: "entrou" | (typeof EVENTO)[keyof typeof EVENTO], usuario: string, ip: string) {

@@ -13,6 +13,7 @@
     "db:gerar": "drizzle-kit generate",
     "db:migrar": "tsx --env-file=.env.local scripts/migrar.ts",
     "conta:criar": "tsx --env-file=.env.local scripts/criar-conta.ts",
+    "conta:admin": "tsx --env-file=.env.local scripts/criar-conta.ts --admin",
     "conta:senha": "tsx --env-file=.env.local scripts/gerir-conta.ts senha",
     "conta:bloquear": "tsx --env-file=.env.local scripts/gerir-conta.ts bloquear",
     "conta:desbloquear": "tsx --env-file=.env.local scripts/gerir-conta.ts desbloquear",

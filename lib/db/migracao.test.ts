@@ -8,17 +8,20 @@ import { describe, expect, it } from "vitest";
 const PASTA = join(process.cwd(), "drizzle");
 const TABELAS = [
   "conta",
+  "empresa",
   "endereco_salvo",
   "evento",
   "evento_seguranca",
   "geo_cache",
   "limite_tentativa",
   "linha",
+  "link_acesso",
   "parada",
   "sessao",
   "uso_api",
   "usuario",
   "verificacao",
+  "vinculo",
 ];
 
 async function tabelas(pg: PGlite) {
@@ -42,10 +45,11 @@ describe("migração do banco (Postgres local, PGlite)", () => {
     let t = await tabelas(pg);
     expect(t.map((x) => x.nome)).toEqual(TABELAS);
     expect(t.every((x) => x.rls)).toBe(true);
-    // Política só nas tabelas do motorista e só para app_web; as do login continuam fechadas.
-    const politicas = await pg.query<{ t: string; r: string }>(`select tablename t, array_to_string(roles, ',') r from pg_policies where schemaname = 'public' order by 1`);
-    expect(politicas.rows).toEqual(["endereco_salvo", "evento", "geo_cache", "linha", "parada", "uso_api", "usuario"].map((x) => ({ t: x, r: "app_web" })));
+    // Toda política é só para app_web; as tabelas do login continuam sem nenhuma.
+    const politicas = await pg.query<{ t: string; r: string }>(`select distinct tablename t, array_to_string(roles, ',') r from pg_policies where schemaname = 'public' order by 1`);
+    expect(politicas.rows).toEqual(["empresa", "endereco_salvo", "evento", "evento_seguranca", "geo_cache", "linha", "link_acesso", "parada", "uso_api", "usuario", "vinculo"].map((x) => ({ t: x, r: "app_web" })));
 
+    await desfazer(pg, "0006_empresas_e_papeis.down.sql");
     await desfazer(pg, "0005_trava_por_usuario.down.sql");
     const papel = await pg.query(`select 1 from pg_roles where rolname = 'app_web'`);
     expect(papel.rows).toHaveLength(0);

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { SairDaEmpresa } from "@/app/pessoas/botoes";
+import { minhasEmpresas } from "@/lib/acesso/acesso";
+import { NOME_PAPEL } from "@/lib/acesso/regras";
 import { exigirSessao } from "@/lib/auth";
 import { comoUsuario } from "@/lib/db/como-usuario";
 import { lerAjustes } from "@/lib/geo/geocodificar";
@@ -10,8 +13,19 @@ export const metadata: Metadata = { title: "Ajustes · Minha Linha" };
 
 async function Ajustes() {
   const { user } = await exigirSessao();
-  const a = await comoUsuario(user.id, (db) => lerAjustes(db, user.id));
-  return <FormularioAjustes baseAtual={a.base?.endereco || (a.base ? "posição salva" : null)} app={a.appNavegacao} />;
+  const { a, empresas } = await comoUsuario(user.id, async (db) => ({ a: await lerAjustes(db, user.id), empresas: await minhasEmpresas(db, user.id) }));
+  return (
+    <>
+      <FormularioAjustes baseAtual={a.base?.endereco || (a.base ? "posição salva" : null)} app={a.appNavegacao} />
+      {empresas.map((e) => (
+        <section key={e.id} aria-label={e.nome} className="flex flex-col gap-1 border-t-2 border-border pt-5">
+          <h2 className="text-corpo-forte">{e.nome}</h2>
+          <p className="text-corpo text-ink-muted">Você é {e.papeis.map((p) => NOME_PAPEL[p].toLowerCase()).join(" e ")} aqui.</p>
+          <SairDaEmpresa empresaId={e.id} nome={e.nome} />
+        </section>
+      ))}
+    </>
+  );
 }
 
 export default function AjustesPage() {

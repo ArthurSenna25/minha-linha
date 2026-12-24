@@ -3,6 +3,7 @@
  * motorista conferir. Nada é salvo aqui: áudio e foto vivem só nesta chamada.
  * Ordem das travas: sessão → tamanho/formato → limite por usuário → cota do dia → IA.
  */
+import { podeMontar } from "@/lib/acesso/acesso";
 import { getLimitador, getSessao } from "@/lib/auth";
 import { comoUsuario } from "@/lib/db/como-usuario";
 import { reservarChamadaIa } from "@/lib/ia/cota";
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
   }
   if (!sessao) return erro(401, MENSAGENS_IA.sessao);
   const usuarioId = sessao.user.id;
+
+  if (!(await comoUsuario(usuarioId, (db) => podeMontar(db, sessao.user)))) return erro(403, MENSAGENS_IA.sessao);
 
   const tamanho = Number(request.headers.get("content-length") ?? 0);
   if (tamanho > 4.5 * 1024 * 1024) return erro(413, MENSAGENS_IA.grande);

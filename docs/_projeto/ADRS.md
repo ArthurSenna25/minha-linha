@@ -89,3 +89,13 @@ Data: 24/12/2026 · Status: aceita (autorizada pelo dono)
 **Decisão:** 2. `comoUsuario(id, fn)` abre uma transação, informa o usuário e vira `app_web`, que tem só as permissões necessárias e não lê as tabelas do login. O filtro de dono no código continua: são duas camadas. Um teste impede `getDb()` fora do login e da trava.
 **Consequências:** três idas a mais ao banco por acesso; tabela nova nasce fechada e exige GRANT e política na migração; chamada a mapa ou IA nunca fica dentro da transação. Não protege contra quem consiga rodar SQL livre no servidor (a conexão ainda é `postgres`): isso continua coberto por Zod e consultas parametrizadas.
 **Gatilho para revisitar:** segunda empresa usando de verdade (avaliar a alternativa 3) ou lentidão medida.
+
+# ADR-011 · Empresas, papéis e convite por link
+Data: 24/12/2026 · Status: aceita (aprovada pelo dono) · sobe o nível do projeto de N2 para N4 (mais de uma empresa)
+**Contexto:** as contas só nasciam por comando do dono. Com despachante e motoristas, alguém da empresa precisa dar e tirar acesso sozinho, sem ninguém mexer no banco.
+**Alternativas:** 1) Papéis e convites próprios, com a regra no banco 2) Plugin de organizações do Better Auth 3) Continuar por comando
+**Critérios:** a empresa se cuida sozinha, ninguém dá mais poder do que tem, custo zero, funcionar pelo WhatsApp.
+**Decisão:** 1. Administrador do app cria a empresa e convida o responsável; responsável convida qualquer papel; despachante convida só motorista. O convite é um link de uso único, vale 48 horas, e quem convidou ainda confirma "é essa pessoa" antes de liberar. Quem decide é o banco (`privado.pode_dar`, políticas e gatilho); a tela só repete a regra. O plugin foi descartado porque convida por e-mail, e nossas contas não têm e-mail real.
+**Ameaças pensadas:** link repassado (uso único + confirmação); link lido no banco (só o hash fica guardado); subir o próprio papel (o banco recusa); empresa ver a outra (política por empresa); ficar sem responsável (gatilho com trava); conta sem convite (conta e aceite entram juntos ou nenhum entra); computador esquecido aberto (12 horas para quem cuida da empresa).
+**Consequências:** o administrador do app não vê motoristas nem linhas das empresas; o vínculo nunca é apagado, só ganha data de fim; a empresa ainda não vê linha nenhuma, isso entra com o painel do despachante, que também decide o que acontece com as linhas abertas de quem foi desligado; o primeiro administrador nasce uma vez, por comando.
+**Gatilho para revisitar:** segunda empresa usando de verdade, ou pedido de papel fora destes três.
