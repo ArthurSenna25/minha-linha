@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Button } from "@/components/ui";
 import { exigirSessao } from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { dataPorExtenso, diasFechados, linhaDeHoje } from "@/lib/linha/linha";
 import { sair } from "../entrar/acoes";
+import { FormSair } from "../entrar/form-sair";
 
 export const metadata: Metadata = { title: "Início · Minha Linha" };
 
@@ -72,13 +72,9 @@ export default function InicioPage() {
       </Suspense>
       <div className="flex flex-col gap-2">
         <Link href="/ajustes" className="inline-flex min-h-12 items-center text-corpo font-semibold underline underline-offset-4">
-          Ajustes (base e navegação)
+          Ajustes (base, navegação e senha)
         </Link>
-        <form action={sair}>
-          <Button type="submit" variant="text">
-            Sair
-          </Button>
-        </form>
+        <FormSair acao={sair} rotulo="Sair" />
       </div>
     </main>
   );

@@ -29,6 +29,13 @@
       "when": 1796872958965,
       "tag": "0003_endereco_da_parada",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798118934918,
+      "tag": "0004_conta_e_seguranca",
+      "breakpoints": true
     }
   ]
 }

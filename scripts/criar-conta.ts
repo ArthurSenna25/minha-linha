@@ -4,8 +4,6 @@
  * A senha é pedida no terminal (não aparece na tela) ou lida da variável
  * NOVA_SENHA. Nunca passe a senha como argumento: ela ficaria no histórico.
  */
-import { createInterface } from "node:readline";
-import { Writable } from "node:stream";
 import { parseArgs } from "node:util";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -13,25 +11,8 @@ import * as schema from "../lib/db/schema";
 import { criarAuth } from "../lib/auth/config";
 import { criarConta } from "../lib/auth/conta";
 import { SENHA_MIN } from "../lib/auth/regras";
-
-function perguntarOculto(pergunta: string): Promise<string> {
-  let mudo = false;
-  const saida = new Writable({
-    write(chunk, _enc, cb) {
-      if (!mudo) process.stdout.write(chunk);
-      cb();
-    },
-  });
-  const rl = createInterface({ input: process.stdin, output: saida, terminal: true });
-  return new Promise((resolve) => {
-    rl.question(pergunta, (resposta) => {
-      rl.close();
-      process.stdout.write("\n");
-      resolve(resposta);
-    });
-    mudo = true;
-  });
-}
+import { problemaDaSenha } from "../lib/auth/senha";
+import { pedirSenhaNova } from "./apoio/perguntar-senha";
 
 async function main() {
   const { values } = parseArgs({
@@ -54,15 +35,12 @@ async function main() {
     return;
   }
 
-  let senha = process.env.NOVA_SENHA;
-  if (!senha) {
-    senha = await perguntarOculto(`Senha para ${values.usuario} (mín. ${SENHA_MIN} caracteres): `);
-    const conferir = await perguntarOculto("Repita a senha: ");
-    if (senha !== conferir) {
-      console.error("As senhas não são iguais. Nada foi criado.");
-      process.exitCode = 1;
-      return;
-    }
+  const senha = await pedirSenhaNova(values.usuario, SENHA_MIN);
+  const problema = senha ? await problemaDaSenha(senha, values.usuario) : "As senhas não são iguais.";
+  if (!senha || problema) {
+    console.error(problema, "Nada foi criado.");
+    process.exitCode = 1;
+    return;
   }
 
   const sql = postgres(url, { prepare: false, max: 1 });

@@ -14,6 +14,8 @@ export const usuarioFotos = (projeto: string) => `fotos.${sufixo(projeto)}`;
 export const usuarioArrastar = (projeto: string) => `arrastar.${sufixo(projeto)}`;
 export const usuarioLinha = (projeto: string) => `linha.${sufixo(projeto)}`;
 
+export const usuarioConta = (projeto: string) => `conta.${sufixo(projeto)}`;
+
 export const E2E = {
   portaApp: 3100,
   portaBanco: 5544,
@@ -21,4 +23,5 @@ export const E2E = {
   secret: "segredo-so-de-teste-e2e-0123456789abcdef",
   nomeMotorista: "Motorista Exemplo",
   senha: "senha-exemplo-123",
+  senhaNova: "girassol canoa tijolo 82",
 } as const;
