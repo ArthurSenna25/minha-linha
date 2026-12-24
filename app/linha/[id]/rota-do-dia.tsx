@@ -14,7 +14,8 @@ import type { Perna } from "@/lib/geo/estrada";
 import type { ResultadoEstrada } from "@/lib/rota/estrada-linha";
 import { editarParadaAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
 import { useAoVoltar } from "./ao-voltar";
-import { FecharDia } from "./fechar-dia";
+import { ApagarLinha } from "@/app/linha/apagar-linha";
+import { porFazer } from "@/lib/rota/dia";
 import { useArrastar } from "./arrastar";
 import { Saida } from "./saida";
 
@@ -29,6 +30,7 @@ interface Props {
   paradas: ParadaRota[];
   base: { lat: number; lng: number; endereco: string } | null;
   status: "rascunho" | "montada" | "em_rota" | "encerrada";
+  dataExtenso: string;
 }
 
 function resumo(p: ParadaRota): string {
@@ -44,6 +46,7 @@ function resumo(p: ParadaRota): string {
 function situacao(p: ParadaRota): { status: StopStatus; duvida?: string } {
   if (p.status === "feita") return { status: "feita" };
   if (p.status === "nao_deu") return { status: "naodeu" };
+  if (p.status === "pulada") return { status: "depois" };
   if (p.lat == null) return { status: "duvidosa", duvida: "não achei no mapa. Toque em Editar e confira a rua e a cidade" };
   if (p.qualidade === "aproximada") return { status: "duvidosa", duvida: "ponto aproximado" };
   return { status: "pendente" };
@@ -54,7 +57,7 @@ const post = (url: string, corpo: unknown) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
 
 /** A linha do dia: mapa no alto, paradas embaixo; o motorista confirma ou move o ponto de cada uma. */
-export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props) {
+export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExtenso }: Props) {
   const router = useRouter();
   // A ordem mudada na tela vale só para os dados do servidor em que foi feita; quando chegam novos, vale o banco.
   const [local, setOrdemLocal] = useState<{ de: ParadaRota[]; ids: string[] } | null>(null);
@@ -207,7 +210,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
   }
 
   // Atalhos de ordem na folha da parada (como o "fazer esta primeiro" dos apps de rota), para quem não quer arrastar.
-  const pendentesIds = paradas.filter((x) => x.status === "pendente").map((x) => x.id);
+  const pendentesIds = paradas.filter(porFazer).map((x) => x.id);
   async function levar(id: string, para: "primeiro" | "fim") {
     setEditando(null);
     const ids = paradas.map((x) => x.id).filter((x) => x !== id);
@@ -312,13 +315,13 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
       <p className="sr-only" role="status" aria-live="polite">
         {anuncio}
       </p>
-      {paradas.filter((p) => p.status === "pendente").length > 1 ? (
+      {pendentesIds.length > 1 ? (
         <p className="text-apoio text-ink-muted">A rota segue a ordem da sua lista. Para mudar, segure uma parada e arraste, ou toque em “Editar”.</p>
       ) : null}
       <ol ref={lista} className="flex list-none flex-col gap-3 p-0" aria-label="Paradas na ordem da rota">
         {paradas.map((p, i) => {
           const s = situacao(p);
-          const movel = p.status === "pendente";
+          const movel = porFazer(p);
           return (
             <li
               key={p.id}
@@ -370,13 +373,18 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
           <span className="ml-btn__label">Mudar as paradas</span>
         </Link>
       ) : null}
+      <ApagarLinha linhaId={linhaId} dia={dataExtenso} rotulo="Apagar esta linha" />
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-line-subtle bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto flex max-w-md flex-col gap-1">
           <Button variant="primary" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
             {status === "em_rota" ? "Continuar a rota" : "Começar a rota"}
           </Button>
-          {status === "em_rota" ? <FecharDia linhaId={linhaId} paradas={paradas} /> : null}
+          {status === "em_rota" ? (
+            <Link href={`/linha/${linhaId}/rota?fechar=1`} prefetch={false} className="ml-btn ml-btn--text no-underline">
+              <span className="ml-btn__label">Fechar o dia</span>
+            </Link>
+          ) : null}
         </div>
       </div>
 
@@ -402,7 +410,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props)
                 onPronto={(p) => void guardarEdicao(alvo.id, p)}
               />
             ) : null}
-            {alvo && alvo.status === "pendente" && pendentesIds.length > 1 ? (
+            {alvo && porFazer(alvo) && pendentesIds.length > 1 ? (
               <div className="mt-4 flex flex-col gap-2 border-t-2 border-line-subtle pt-4">
                 <p className="text-rotulo text-ink-muted">Ordem</p>
                 <div className="grid grid-cols-2 gap-2">

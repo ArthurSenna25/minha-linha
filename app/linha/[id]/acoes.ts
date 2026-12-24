@@ -8,7 +8,7 @@ import { reservarCreditos } from "@/lib/geo/cota";
 import { buscarEndereco, ErroGeo } from "@/lib/geo/geoapify";
 import { lerAjustes, salvarBase } from "@/lib/geo/geocodificar";
 import { paradaSchema } from "@/lib/ia/esquema";
-import { editarParada } from "@/lib/linha/linha";
+import { apagarLinha, editarParada } from "@/lib/linha/linha";
 import { fecharDia, iniciarRota, marcarParada, reabrirDia } from "@/lib/rota/andamento";
 import { reordenarParadas } from "@/lib/rota/db";
 
@@ -24,7 +24,7 @@ export async function reordenarAcao(dados: unknown): Promise<{ ok: boolean }> {
 const marcaSchema = z.object({
   linhaId: z.uuid(),
   paradaId: z.uuid(),
-  situacao: z.enum(["feita", "nao_deu", "pendente"]),
+  situacao: z.enum(["feita", "nao_deu", "pendente", "pulada"]),
   motivo: z.string().trim().max(60).optional(),
 });
 
@@ -36,8 +36,11 @@ export async function iniciarRotaAcao(linhaId: unknown): Promise<{ ok: boolean }
   return { ok: await iniciarRota(getDb(), sessao.user.id, id.data) };
 }
 
-/** Feito, "Não deu" (com motivo) ou desfazer. Grava na hora e vira evento. */
-export async function marcarAcao(dados: unknown): Promise<{ ok: boolean }> {
+/**
+ * Feita, "Não deu" (com motivo), "Volto mais tarde" ou desfazer. Grava na hora e vira evento.
+ * `sumiu`: a parada não existe mais para este motorista; não adianta o celular tentar de novo.
+ */
+export async function marcarAcao(dados: unknown): Promise<{ ok: boolean; sumiu?: boolean }> {
   const sessao = await getSessao();
   const v = marcaSchema.safeParse(dados);
   if (!sessao || !v.success) return { ok: false };
@@ -45,7 +48,7 @@ export async function marcarAcao(dados: unknown): Promise<{ ok: boolean }> {
     const ok = await marcarParada(getDb(), sessao.user.id, v.data);
     // A tela nova vem junto com a resposta: sem janela em que a marca já saiu da fila e a tela ainda mostra o dado velho.
     if (ok) revalidatePath(`/linha/${v.data.linhaId}`, "layout");
-    return { ok };
+    return ok ? { ok } : { ok, sumiu: true };
   } catch (e) {
     console.error("[marcar] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false };
@@ -122,6 +125,19 @@ export async function reabrirDiaAcao(linhaId: unknown): Promise<{ ok: boolean }>
     return { ok: await reabrirDia(getDb(), sessao.user.id, id.data) };
   } catch (e) {
     console.error("[reabrir-dia] falha:", e instanceof Error ? e.message : "erro");
+    return { ok: false };
+  }
+}
+
+/** O motorista apagou a linha dele. Não dá para desfazer (a tela confirma antes). */
+export async function apagarLinhaAcao(linhaId: unknown): Promise<{ ok: boolean }> {
+  const sessao = await getSessao();
+  const id = z.uuid().safeParse(linhaId);
+  if (!sessao || !id.success) return { ok: false };
+  try {
+    return { ok: await apagarLinha(getDb(), sessao.user.id, id.data) };
+  } catch (e) {
+    console.error("[apagar-linha] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false };
   }
 }

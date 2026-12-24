@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { exigirSessao } from "@/lib/auth";
 import { getDb } from "@/lib/db";
-import { dataPorExtenso, diasFechados, linhaDeHoje } from "@/lib/linha/linha";
+import { ApagarLinha } from "@/app/linha/apagar-linha";
+import { dataPorExtenso, diasFechados, guardadaAte, limparLinhasVencidas, linhaDeHoje, linhasAbertas } from "@/lib/linha/linha";
+import { frasesDoDia } from "@/lib/rota/dia";
 import { sair } from "../entrar/acoes";
 import { FormSair } from "../entrar/form-sair";
 
@@ -16,10 +18,29 @@ async function Painel() {
   const { user } = await exigirSessao();
   const primeiroNome = user.name.split(" ")[0];
   const db = getDb();
+  // A limpeza dos 3 dias roda aqui, só nas linhas de quem abriu. Se falhar, o Início abre igual.
+  await limparLinhasVencidas(db, user.id).catch((e) => console.error("[limpeza] falha:", e instanceof Error ? e.message : "erro"));
   const [hoje, historico] = await Promise.all([linhaDeHoje(db, user.id), diasFechados(db, user.id)]);
+  const abertas = await linhasAbertas(db, user.id, hoje?.id);
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-metrica">Olá, {primeiroNome}</h1>
+      {abertas.map((a) => (
+        <section key={a.id} aria-label="Linha aberta" className="flex flex-col gap-3 rounded-lg border-2 border-border p-4">
+          <p className="text-corpo">
+            A linha de <strong>{dataPorExtenso(a.data)}</strong> ficou aberta: {a.marcadas} de {a.total} marcadas.
+          </p>
+          <Link href={`/linha/${a.id}/rota?fechar=1`} prefetch={false} className={botao("secondary")}>
+            <span className="ml-btn__label">Fechar agora</span>
+          </Link>
+          <div className="grid grid-cols-2 gap-2">
+            <Link href={`/linha/${a.id}`} prefetch={false} className="ml-btn ml-btn--text no-underline">
+              <span className="ml-btn__label">Ver a linha</span>
+            </Link>
+            <ApagarLinha linhaId={a.id} dia={dataPorExtenso(a.data)} />
+          </div>
+        </section>
+      ))}
       {hoje ? (
         <div className="flex flex-col gap-4">
           <p className="text-corpo">
@@ -47,16 +68,19 @@ async function Painel() {
         <section aria-label="Dias anteriores" className="flex flex-col gap-2">
           <h2 className="text-rotulo text-ink-muted">Dias anteriores</h2>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {historico.map((d) => (
-              <li key={d.id}>
-                <Link href={`/linha/${d.id}`} className="flex min-h-14 flex-col justify-center rounded-lg border-2 border-border px-4 py-2 no-underline">
-                  <span className="block text-corpo-forte first-letter:uppercase">{dataPorExtenso(d.data)}</span>
-                  <span className="text-apoio text-ink-muted">
-                    {d.feitas} {d.feitas === 1 ? "feita" : "feitas"} · {d.naoFeitas} {d.naoFeitas === 1 ? "não feita" : "não feitas"} · {d.total} {d.total === 1 ? "parada" : "paradas"}
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {historico.map((d) => {
+              const ate = guardadaAte(d.data);
+              return (
+                <li key={d.id} className="flex items-center gap-1 rounded-lg border-2 border-border">
+                  <Link href={`/linha/${d.id}`} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center py-2 pl-4 no-underline">
+                    <span className="block text-corpo-forte first-letter:uppercase">{dataPorExtenso(d.data)}</span>
+                    <span className="text-apoio text-ink-muted">{frasesDoDia({ feitas: d.feitas, naoFeitas: d.naoFeitas, semMarcar: d.total - d.feitas - d.naoFeitas })}</span>
+                    {ate ? <span className="text-apoio text-ink-muted">Fica guardada até {ate.slice(8)}/{ate.slice(5, 7)}</span> : null}
+                  </Link>
+                  <ApagarLinha linhaId={d.id} dia={dataPorExtenso(d.data)} />
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}

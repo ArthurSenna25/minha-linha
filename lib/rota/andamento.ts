@@ -7,7 +7,8 @@ import { and, eq, sql } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
 import { evento, linha, parada } from "@/lib/db/schema";
 
-export type NovaSituacao = "feita" | "nao_deu" | "pendente";
+/** "pulada" = "volto mais tarde": continua por fazer e não muda de número (a ordem é a do caminhão). */
+export type NovaSituacao = "feita" | "nao_deu" | "pendente" | "pulada";
 
 export async function iniciarRota(db: BancoPg, usuarioId: string, linhaId: string): Promise<boolean> {
   const r = await db
@@ -37,12 +38,12 @@ export async function marcarParada(
       .where(and(eq(linha.id, dados.linhaId), eq(linha.usuarioId, usuarioId)))
       .for("update");
     if (!l) return false;
-    const feita = dados.situacao !== "pendente";
+    const concluida = dados.situacao === "feita" || dados.situacao === "nao_deu";
     const r = await tx
       .update(parada)
       .set({
         status: dados.situacao,
-        concluidaEm: feita ? new Date() : null,
+        concluidaEm: concluida ? new Date() : null,
         motivoNaoDeu: dados.situacao === "nao_deu" ? (dados.motivo ?? null) : null,
       })
       .where(and(eq(parada.id, dados.paradaId), eq(parada.linhaId, l.id)))
@@ -51,7 +52,7 @@ export async function marcarParada(
     await tx.insert(evento).values({
       linhaId: l.id,
       paradaId: dados.paradaId,
-      tipo: feita ? dados.situacao : "desfeita",
+      tipo: dados.situacao === "pendente" ? "desfeita" : dados.situacao,
       payload: dados.motivo ? { motivo: dados.motivo } : null,
     });
     // Marcar parada é sinal de que a rota está andando (mesmo que não tenham apertado "Começar").

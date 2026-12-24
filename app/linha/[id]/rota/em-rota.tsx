@@ -1,27 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { BottomSheet, Button, DayProgress, Icon, OfflineBanner, StopCard } from "@/components/ui";
 import { Mapa, type Pino } from "@/components/mapa/mapa";
 import type { ParadaRota } from "@/lib/linha/linha";
-import { aplicarMarcas, assinarMarcas, juntarMarca, lerCru, lerMarcas, tirarPrimeiraMarca } from "@/lib/rota/fila-local";
+import { porFazer } from "@/lib/rota/dia";
 import { linkNavegacao, NOME_APP, type AppNavegacao } from "@/lib/rota/navegar";
 import { planejar, relogio } from "@/lib/rota/previsao";
 import { paraPlano, trajetoDoDia } from "@/lib/rota/plano";
-import { marcarAcao, reordenarAcao } from "../acoes";
 import { useAoVoltar } from "../ao-voltar";
 import { FecharDia } from "../fechar-dia";
-
-const MOTIVOS = ["Cliente ausente", "Fechado", "Endereço errado", "Recusou", "Sem tempo", "Outro motivo"];
-const DESFAZER_MS = 8000;
+import { Motivos } from "../motivos";
+import { useMarcas } from "../usar-marcas";
 
 interface Props {
   linhaId: string;
   paradas: ParadaRota[];
   base: { lat: number; lng: number } | null;
   app: AppNavegacao;
+  /** Veio de "Fechar agora" no Início: já abre o resumo do dia. */
+  fechando?: boolean;
 }
 
 /** Hora de agora em Brasília, em minutos desde 00:00 (o motorista pode estar com o relógio em outro fuso). */
@@ -34,11 +33,9 @@ function minutosAgoraBrasilia(): number {
 }
 
 /** Tela C: mapa no alto, a parada atual em cartão grande e os botões sempre ao alcance do polegar. */
-export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
-  const router = useRouter();
-  const cru = useSyncExternalStore(assinarMarcas, () => lerCru(linhaId), () => null);
-  const fila = useMemo(() => lerMarcas(cru), [cru]);
-  const paradas = useMemo(() => aplicarMarcas(doServidor, fila), [doServidor, fila]);
+export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = false }: Props) {
+  const marcas = useMarcas(linhaId, doServidor);
+  const { paradas, foco, naoEnviadas, desfazer, voltar } = marcas;
   const online = useSyncExternalStore(
     (f) => {
       window.addEventListener("online", f);
@@ -53,96 +50,32 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
   );
 
   useAoVoltar();
+  // Aqui em cima porque marcar a última parada dentro do resumo troca a tela, e o resumo tem de continuar aberto.
+  const [fecharAberto, setFecharAberto] = useState(fechando);
   const [motivosAbertos, setMotivosAbertos] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
-  // O que o "Desfazer" da barra de baixo volta: uma marca (feita/não feita) ou a ordem de antes de pular/adiantar.
-  const [desfazer, setDesfazer] = useState<{ texto: string; paradaId: string } | { texto: string; ordem: string[] } | null>(null);
-  const [ocupado, setOcupado] = useState(false);
   const [agora] = useState(minutosAgoraBrasilia);
-  const enviando = useRef(false);
 
-  // Manda as marcas guardadas, na ordem; para na primeira falha (continua na fila).
-  const enviar = useCallback(async () => {
-    // Sem sinal não adianta tentar: o pedido falha e o Next ainda recarrega a página. A fila espera o "online".
-    if (enviando.current || !navigator.onLine) return;
-    enviando.current = true;
-    for (let guarda = 0; guarda < 200; guarda++) {
-      const primeira = lerMarcas(lerCru(linhaId))[0];
-      if (!primeira) break;
-      const r = await marcarAcao({ linhaId, ...primeira }).catch(() => ({ ok: false }));
-      if (!r.ok) break;
-      tirarPrimeiraMarca(linhaId);
-    }
-    enviando.current = false;
-  }, [linhaId]);
-
-  useEffect(() => {
-    void enviar();
-    window.addEventListener("online", enviar);
-    return () => window.removeEventListener("online", enviar);
-  }, [enviar]);
-
-  useEffect(() => {
-    if (!desfazer) return;
-    const t = setTimeout(() => setDesfazer(null), DESFAZER_MS);
-    return () => clearTimeout(t);
-  }, [desfazer]);
-
-  const pendentes = paradas.filter((p) => p.status === "pendente");
   const concluidas = paradas.filter((p) => p.status === "feita" || p.status === "nao_deu");
-  const atual = pendentes[0];
+  const faltam = paradas.filter((p) => p.status === "pendente");
+  const paraVoltar = paradas.filter((p) => p.status === "pulada");
+  // A atual: a que ele escolheu em "Ir agora"; senão a próxima da lista; no fim, as que ficaram para voltar.
+  const atual = paradas.find((p) => p.id === foco && porFazer(p)) ?? faltam[0] ?? paraVoltar[0];
+  const depois = faltam.filter((p) => p !== atual);
+  const voltarDepois = paraVoltar.filter((p) => p !== atual);
+  const restantes = atual ? [atual, ...depois, ...voltarDepois] : [];
+  // O número é a posição na lista (a ordem do caminhão): nada nesta tela muda o número.
   const numero = (p: ParadaRota) => paradas.indexOf(p) + 1;
-
-  function marcar(p: ParadaRota, situacao: "feita" | "nao_deu", motivo?: string) {
-    setMotivosAbertos(false);
-    setAviso(null);
-    juntarMarca(linhaId, { paradaId: p.id, situacao, ...(motivo ? { motivo } : {}) });
-    setDesfazer({ paradaId: p.id, texto: situacao === "feita" ? `Parada ${numero(p)} feita.` : `Parada ${numero(p)} não feita (${motivo ?? "sem motivo"}).` });
-    void enviar();
-  }
-
-  function voltar() {
-    if (!desfazer) return;
-    setDesfazer(null);
-    if ("ordem" in desfazer) return void mudarOrdem(desfazer.ordem);
-    juntarMarca(linhaId, { paradaId: desfazer.paradaId, situacao: "pendente" });
-    void enviar();
-  }
-
   const nome = (p: ParadaRota) => p.endereco || p.cliente || `Parada ${numero(p)}`;
 
-  /** Grava uma ordem nova (pular, adiantar ou desfazer). Devolve se deu certo. */
-  async function mudarOrdem(ids: string[]): Promise<boolean> {
-    setOcupado(true);
-    setAviso(null);
-    const r = await reordenarAcao({ linhaId, ids }).catch(() => ({ ok: false }));
-    setOcupado(false);
-    if (!r.ok) {
-      setAviso("Sem conexão para mudar a ordem agora. Tente de novo.");
-      return false;
-    }
-    router.refresh();
-    return true;
-  }
-
-  /** "Pular, faço depois": a parada vai para o fim da lista (como o "tentar de novo mais tarde" dos apps de entrega). */
-  async function pular(p: ParadaRota) {
-    const antes = paradas.map((x) => x.id);
-    if (await mudarOrdem([...antes.filter((id) => id !== p.id), p.id])) setDesfazer({ texto: `${nome(p)} foi para o fim da lista.`, ordem: antes });
-  }
-
-  /** "Ir agora": uma das próximas passa a ser a atual (o resto não muda de ordem). */
-  async function irAgora(p: ParadaRota) {
-    const antes = paradas.map((x) => x.id);
-    const semEla = antes.filter((id) => id !== p.id);
-    const onde = semEla.indexOf(atual.id);
-    if (await mudarOrdem([...semEla.slice(0, onde), p.id, ...semEla.slice(onde)])) setDesfazer({ texto: `Agora: ${nome(p)}.`, ordem: antes });
+  function marcar(p: ParadaRota, situacao: "feita" | "nao_deu" | "pulada", motivo?: string) {
+    setMotivosAbertos(false);
+    marcas.marcar(p, situacao, motivo);
   }
 
   // Previsão do que falta, a partir de agora.
   const ultimaFeita = [...concluidas].reverse().find((p) => p.lat != null && p.lng != null);
   const origem = ultimaFeita ? { lat: ultimaFeita.lat!, lng: ultimaFeita.lng! } : base;
-  const plano = planejar(paraPlano(pendentes), origem, agora, base);
+  const plano = planejar(paraPlano(restantes), origem, agora, base);
   const chega = new Map(plano.previsoes.map((x) => [x.id, x]));
 
   const pinos: Pino[] = paradas.flatMap((p) =>
@@ -153,8 +86,8 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
   // Linha do dia inteiro: base → 1 → 2 → … → base (as feitas também, para o desenho bater com os números).
   const trajeto = trajetoDoDia(base, paradas);
 
-  const coletasFaltando = pendentes.filter((p) => p.tipo === "coleta").length;
-  const entregasFaltando = pendentes.length - coletasFaltando;
+  const coletasFaltando = restantes.filter((p) => p.tipo === "coleta").length;
+  const entregasFaltando = restantes.length - coletasFaltando;
   const naoDeu = concluidas.filter((p) => p.status === "nao_deu");
 
   if (!atual) {
@@ -164,7 +97,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
         <p className="text-corpo">
           <strong>{concluidas.length - naoDeu.length}</strong> feitas · <strong>{naoDeu.length}</strong> não {naoDeu.length === 1 ? "feita" : "feitas"}
         </p>
-        {fila.length ? <OfflineBanner /> : null}
+        {naoEnviadas ? <OfflineBanner /> : null}
         {naoDeu.map((p) => (
           <StopCard key={p.id} n={numero(p)} status="naodeu" tipo={p.tipo} endereco={p.endereco || p.cliente} cidade={p.cidade} cliente={p.endereco ? p.cliente : undefined} motivo={p.motivoNaoDeu} />
         ))}
@@ -173,7 +106,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
             Desfazer a última marca
           </Button>
         ) : null}
-        <FecharDia linhaId={linhaId} paradas={paradas} variante="primary" />
+        <FecharDia linhaId={linhaId} marcas={marcas} variante="primary" aberto={fecharAberto} setAberto={setFecharAberto} />
         <Link href={`/linha/${linhaId}`} prefetch={false} className="ml-btn ml-btn--secondary no-underline">
           <span className="ml-btn__label">Exibir rota</span>
         </Link>
@@ -184,9 +117,31 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
     );
   }
 
-  const proximas = pendentes.slice(1, 4);
+  const proximas = depois.slice(0, 3);
   const link = linkNavegacao(app, { lat: atual.lat, lng: atual.lng, endereco: atual.endereco, cidade: atual.cidade });
   const prevAtual = chega.get(atual.id);
+
+  const fila = (itens: ParadaRota[]) => (
+    <ol className="m-0 flex list-none flex-col gap-2 p-0">
+      {itens.map((p) => (
+        <li key={p.id} className="flex min-h-14 items-center gap-3 rounded-md border-2 border-line-subtle px-3 py-2">
+          <span className="text-corpo-forte">{numero(p)}</span>
+          <span className="min-w-0 flex-1 text-apoio">
+            <span className="block truncate">{nome(p)}</span>
+            {chega.get(p.id) ? <span className="text-ink-muted">chega ~{relogio(chega.get(p.id)!.chegadaMin)}</span> : null}
+          </span>
+          <button
+            type="button"
+            onClick={() => marcas.irAgora(p)}
+            className="min-h-12 shrink-0 rounded-md border-2 border-border bg-surface-raised px-3 text-corpo font-bold"
+            aria-label={`Ir agora na parada ${numero(p)}: ${nome(p)}`}
+          >
+            Ir agora
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -195,10 +150,10 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
           <Link href={`/linha/${linhaId}`} prefetch={false} className="inline-flex min-h-12 items-center text-corpo font-semibold underline underline-offset-4">
             Exibir rota
           </Link>
-          <FecharDia linhaId={linhaId} paradas={paradas} />
+          <FecharDia linhaId={linhaId} marcas={marcas} aberto={fecharAberto} setAberto={setFecharAberto} />
         </div>
         <DayProgress done={concluidas.length} total={paradas.length} coletasFaltando={coletasFaltando} entregasFaltando={entregasFaltando} />
-        {!online || fila.length ? <OfflineBanner /> : null}
+        {!online || naoEnviadas ? <OfflineBanner /> : null}
       </div>
 
       <div className="px-4 pt-3">
@@ -216,48 +171,28 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
           {atual.lat == null ? <p className="text-apoio">Sem ponto no mapa: o {NOME_APP[app]} abre pelo endereço escrito.</p> : null}
         </StopCard>
 
-        {pendentes.length > 1 ? (
-          <Button variant="secondary" icon="depois" disabled={ocupado} onClick={() => void pular(atual)}>
-            Pular, faço depois
-          </Button>
+        {voltarDepois.length ? (
+          <section aria-label="Para voltar" className="flex flex-col gap-2">
+            <h2 className="ml-tag ml-tag--duvidosa">
+              <Icon name="depois" size={20} />
+              Para voltar ({voltarDepois.length})
+            </h2>
+            {fila(voltarDepois)}
+          </section>
         ) : null}
 
         {proximas.length ? (
           <section aria-label="Próximas paradas" className="flex flex-col gap-2">
             <h2 className="text-rotulo text-ink-muted">Depois desta</h2>
-            <ol className="m-0 flex list-none flex-col gap-2 p-0">
-              {proximas.map((p) => (
-                <li key={p.id} className="flex min-h-14 items-center gap-3 rounded-md border-2 border-line-subtle px-3 py-2">
-                  <span className="text-corpo-forte">{numero(p)}</span>
-                  <span className="min-w-0 flex-1 text-apoio">
-                    <span className="block truncate">{nome(p)}</span>
-                    {chega.get(p.id) ? <span className="text-ink-muted">chega ~{relogio(chega.get(p.id)!.chegadaMin)}</span> : null}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={ocupado}
-                    onClick={() => void irAgora(p)}
-                    className="min-h-12 shrink-0 rounded-md border-2 border-border bg-surface-raised px-3 text-corpo font-bold"
-                    aria-label={`Ir agora na parada ${numero(p)}: ${nome(p)}`}
-                  >
-                    Ir agora
-                  </button>
-                </li>
-              ))}
-            </ol>
+            {fila(proximas)}
           </section>
-        ) : null}
-        {aviso ? (
-          <p role="status" className="ml-tag ml-tag--duvidosa">
-            {aviso}
-          </p>
         ) : null}
       </div>
 
       <div className="sticky bottom-0 z-10 flex flex-col gap-2 border-t-2 border-border bg-surface px-4 py-3">
         {desfazer ? (
           <p role="status" className="flex items-center justify-between gap-2 text-apoio">
-            {desfazer.texto}
+            {desfazer}
             <button type="button" className="min-h-12 px-2 font-bold underline underline-offset-4" onClick={voltar}>
               Desfazer
             </button>
@@ -272,19 +207,13 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
             Feita
           </Button>
           <Button variant="secondary" icon="x" className="px-2!" onClick={() => setMotivosAbertos(true)}>
-            Não feita
+            Não deu
           </Button>
         </div>
       </div>
 
-      <BottomSheet open={motivosAbertos} title="Por que não foi feita?" onClose={() => setMotivosAbertos(false)}>
-        <div className="flex flex-col gap-2">
-          {MOTIVOS.map((m) => (
-            <Button key={m} variant="secondary" onClick={() => marcar(atual, "nao_deu", m)}>
-              {m}
-            </Button>
-          ))}
-        </div>
+      <BottomSheet open={motivosAbertos} title={`Parada ${numero(atual)}: o que houve?`} onClose={() => setMotivosAbertos(false)}>
+        <Motivos onMotivo={(m) => marcar(atual, "nao_deu", m)} onDepois={depois.length ? () => marcar(atual, "pulada") : undefined} />
       </BottomSheet>
     </div>
   );

@@ -2,7 +2,7 @@
  * Linha do dia e suas paradas. Toda função recebe o usuário e confere o dono:
  * linha de outro motorista simplesmente "não existe".
  */
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ne, sql } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
 import { linha, parada } from "@/lib/db/schema";
 import { consultaNormalizada } from "@/lib/geo/normalizar";
@@ -223,6 +223,70 @@ export async function diasFechados(db: BancoPg, usuarioId: string, limite = 14):
     const n = (st: string) => Number(meus.find((c) => c.status === st)?.n ?? 0);
     return { id: l.id, data: l.data, total: meus.reduce((a, c) => a + Number(c.n), 0), feitas: n("feita"), naoFeitas: n("nao_deu") };
   });
+}
+
+/** Dias, depois do dia da linha, em que ela ainda fica guardada (a de sexta ainda aparece na segunda). */
+export const DIAS_GUARDADA = 3;
+/** A limpeza automática só vale para linhas deste dia em diante: as de antes só saem se o motorista apagar. */
+export const LIMPEZA_DESDE = "2026-12-24";
+
+/** Último dia (AAAA-MM-DD) em que a linha fica guardada; null se a limpeza não vale para ela. */
+export function guardadaAte(data: string): string | null {
+  if (data < LIMPEZA_DESDE) return null;
+  const [a, m, d] = data.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d + DIAS_GUARDADA)).toISOString().slice(0, 10);
+}
+
+/** Apaga de verdade as linhas vencidas deste motorista, fechadas ou esquecidas (paradas e eventos vão junto). Devolve quantas. */
+export async function limparLinhasVencidas(db: BancoPg, usuarioId: string): Promise<number> {
+  const r = await db
+    .delete(linha)
+    .where(and(eq(linha.usuarioId, usuarioId), gte(linha.data, LIMPEZA_DESDE), sql`${linha.data} < ${HOJE_BRASILIA} - ${DIAS_GUARDADA}::int`))
+    .returning({ id: linha.id });
+  return r.length;
+}
+
+/** O motorista apagou a linha: some de verdade, com paradas e eventos. Só do dono. */
+export async function apagarLinha(db: BancoPg, usuarioId: string, linhaId: string): Promise<boolean> {
+  const r = await db
+    .delete(linha)
+    .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)))
+    .returning({ id: linha.id });
+  return r.length > 0;
+}
+
+export interface LinhaAberta {
+  id: string;
+  data: string;
+  total: number;
+  marcadas: number;
+}
+
+/**
+ * Linhas recentes que ficaram sem fechar (de outro dia, ou outra de hoje), fora a que o
+ * Início já mostra. Sem isto elas sumiam da tela e ninguém fechava.
+ */
+export async function linhasAbertas(db: BancoPg, usuarioId: string, menos?: string): Promise<LinhaAberta[]> {
+  const rows = await db
+    .select({
+      id: linha.id,
+      data: linha.data,
+      total: count(parada.id),
+      marcadas: sql<number>`count(*) filter (where ${parada.status} in ('feita', 'nao_deu'))`,
+    })
+    .from(linha)
+    .leftJoin(parada, eq(parada.linhaId, linha.id))
+    .where(
+      and(
+        eq(linha.usuarioId, usuarioId),
+        ne(linha.status, "encerrada"),
+        sql`${linha.data} >= ${HOJE_BRASILIA} - ${DIAS_GUARDADA}::int`,
+        menos ? ne(linha.id, menos) : undefined,
+      ),
+    )
+    .groupBy(linha.id)
+    .orderBy(desc(linha.data), desc(linha.criadaEm));
+  return rows.map((r) => ({ ...r, total: Number(r.total), marcadas: Number(r.marcadas) }));
 }
 
 /** Data (AAAA-MM-DD) da linha do dono; null se não for dele. */

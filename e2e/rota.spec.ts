@@ -11,7 +11,7 @@ const LIDAS = [
 const foto = (page: Page, nome: string, proj: string) => page.screenshot({ path: `test-results/telas/${nome}-${proj}.png`, fullPage: !nome.startsWith("em-rota") });
 
 test("monta a rota na ordem da lista: marca os pontos, vê a previsão, muda a ordem e roda o dia", async ({ page, context }, info) => {
-  test.setTimeout(90_000); // fluxo longo: monta a rota inteira e anda por ela
+  test.setTimeout(150_000); // fluxo longo: monta a rota inteira e anda por ela
   const proj = info.project.name;
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: -21.6783, longitude: -49.7425 });
@@ -122,18 +122,27 @@ test("monta a rota na ordem da lista: marca os pontos, vê a previsão, muda a o
   await expect(page.getByRole("link", { name: /Abrir no Waze/ })).toHaveAttribute("href", /^https:\/\/waze\.com\/ul\?ll=-?\d+\.\d+,-?\d+\.\d+&navigate=yes$/);
   await foto(page, "em-rota", proj);
   const atual = () => page.locator(".ml-card__address").first();
-  // "Pular, faço depois" manda a parada para o fim e dá para desfazer; "Ir agora" adianta uma das próximas.
+  const numeroAtual = () => page.locator(".ml-card--atual .ml-node");
+  // "Volto mais tarde" tira a parada da frente sem mudar o número de ninguém, fica à vista e dá para desfazer.
   const antesAtual = await atual().innerText();
-  await page.getByRole("button", { name: "Pular, faço depois" }).click();
-  await expect(page.getByText(/foi para o fim da lista/)).toBeVisible();
+  await expect(numeroAtual()).toHaveText("1");
+  await page.getByRole("button", { name: "Não deu" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Volto mais tarde" }).click();
+  await expect(page.getByText("Parada 1 ficou para voltar.")).toBeVisible();
   await expect(atual()).not.toHaveText(antesAtual);
+  await expect(numeroAtual()).toHaveText("2");
+  await expect(page.getByRole("region", { name: "Para voltar" })).toContainText(antesAtual);
+  await expect(page.getByText("0 de 3")).toBeVisible();
+  await foto(page, "em-rota-para-voltar", proj);
   await page.getByRole("button", { name: "Desfazer" }).click();
   await expect(atual()).toHaveText(antesAtual);
+  await expect(page.getByRole("region", { name: "Para voltar" })).toHaveCount(0);
   const irAgora = page.getByRole("button", { name: /^Ir agora na parada/ }).first();
   await expect(irAgora).toBeVisible();
   await irAgora.click();
   await expect(page.getByText(/^Agora: /)).toBeVisible();
   await expect(atual()).not.toHaveText(antesAtual);
+  await expect(numeroAtual()).toHaveText("2"); // o número é o do caminhão, não a posição na fila
   await foto(page, "em-rota-ir-agora", proj);
   await page.getByRole("link", { name: "Exibir rota" }).click();
   await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}$/);
@@ -174,17 +183,41 @@ test("monta a rota na ordem da lista: marca os pontos, vê a previsão, muda a o
   await page.reload();
   await expect(page.getByText("1 de 3")).toBeVisible();
 
-  // "Não feita" pede o motivo.
+  // Sem sinal, "Volto mais tarde" também funciona (antes o pular exigia internet).
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(2500);
+  await context.setOffline(true);
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+  await page.getByRole("button", { name: "Não deu" }).click({ noWaitAfter: true });
+  await page.getByRole("dialog").getByRole("button", { name: "Volto mais tarde" }).click({ noWaitAfter: true });
+  await expect(page.getByRole("region", { name: "Para voltar" })).toBeVisible();
+  const confirmou2 = page.waitForResponse((r) => r.request().method() === "POST" && /\/rota/.test(r.url()));
+  await context.setOffline(false);
+  await confirmou2;
+  await expect(page.getByText(/Sem sinal/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Para voltar" })).toBeVisible();
+
+  // "Não deu" pede o motivo.
   // Logo depois de recarregar a tela pode ainda estar acordando: tenta de novo até a folha abrir.
   await expect(async () => {
-    await page.getByRole("button", { name: "Não feita" }).click();
-    await expect(page.getByRole("dialog", { name: "Por que não foi feita?" })).toBeVisible({ timeout: 1500 });
+    await page.getByRole("button", { name: "Não deu" }).click();
+    await expect(page.getByRole("dialog", { name: /o que houve\?$/ })).toBeVisible({ timeout: 1500 });
   }).toPass();
   await foto(page, "em-rota-motivo", proj);
   await page.getByRole("button", { name: "Fechado" }).click();
   await expect(page.getByText("2 de 3")).toBeVisible();
 
-  await page.getByRole("button", { name: "Feita", exact: true }).click();
+  // Fechar com parada esquecida: o resumo mostra o que falta e deixa marcar ali mesmo (e desfazer).
+  await page.getByRole("button", { name: "Fechar o dia" }).click();
+  const resumo = page.getByRole("dialog", { name: "Fechar o dia" });
+  await expect(resumo.getByRole("region", { name: "Falta marcar" }).getByRole("listitem")).toHaveCount(1);
+  await expect(resumo.getByRole("button", { name: "Fechar com 1 sem marcar" })).toBeVisible();
+  await page.waitForTimeout(500); // a folha sobe com animação
+  await foto(page, "em-rota-falta-marcar", proj);
+  await resumo.getByRole("button", { name: "Feita", exact: true }).click();
+  await expect(resumo.getByText("2 feitas · 1 não feita")).toBeVisible(); // continua aberto ao marcar a última
+  await resumo.getByRole("button", { name: "Voltar" }).click();
   await expect(page.getByRole("heading", { name: "Linha concluída" })).toBeVisible();
   await expect(page.getByText("Fechado")).toBeVisible();
   await foto(page, "em-rota-concluida", proj);
@@ -200,19 +233,27 @@ test("monta a rota na ordem da lista: marca os pontos, vê a previsão, muda a o
   await expect(page).toHaveURL(/\/rota$/);
   await page.getByRole("button", { name: "Fechar o dia" }).first().click();
   const folhaFechar = page.getByRole("dialog", { name: "Fechar o dia" });
-  await expect(folhaFechar.getByText("2 feitas · 1 não feita · 0 pendentes")).toBeVisible();
+  await expect(folhaFechar.getByText("2 feitas · 1 não feita")).toBeVisible();
   await expect(folhaFechar.getByText(/Fechado/)).toBeVisible();
   await page.waitForTimeout(500); // a folha sobe com animação
   await foto(page, "fechar-o-dia", proj);
   await folhaFechar.getByRole("button", { name: "Fechar o dia" }).click();
   await expect(page.getByRole("heading", { name: "Finalizado" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Mover/ })).toHaveCount(0);
+  // O que ficou vem no alto; as feitas ficam recolhidas; o resumo vai para o WhatsApp com o motivo.
+  await expect(page.getByRole("region", { name: "O que ficou" }).locator("article")).toContainText("Parada 3");
+  await expect(page.locator("details article").first()).toBeHidden();
+  const zap = new URL((await page.getByRole("link", { name: "Mandar no WhatsApp" }).getAttribute("href"))!);
+  expect(zap.origin).toBe("https://wa.me");
+  expect(zap.searchParams.get("text")).toMatch(/2 feitas · 1 não feita[\s\S]*\(Fechado\)/);
   await foto(page, "dia-finalizado", proj);
+  await page.getByText("Feitas (2)").click();
+  await expect(page.locator("details article")).toHaveCount(2);
 
   // Início: dia finalizado e histórico; a rota de um dia fechado só abre para consulta.
   await page.goto("/inicio");
   await expect(page.getByText("Dia finalizado")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Dias anteriores" })).toContainText("2 feitas · 1 não feita · 3 paradas");
+  await expect(page.getByRole("region", { name: "Dias anteriores" })).toContainText("2 feitas · 1 não feita");
   await foto(page, "inicio-historico", proj);
   await page.getByRole("region", { name: "Dias anteriores" }).getByRole("link").first().click();
   await expect(page.getByRole("heading", { name: "Finalizado" })).toBeVisible();
@@ -225,4 +266,35 @@ test("monta a rota na ordem da lista: marca os pontos, vê a previsão, muda a o
   // O Início agora leva direto para a rota.
   await page.goto("/inicio");
   await expect(page.getByRole("link", { name: "Continuar a rota" })).toBeVisible();
+
+  // Outra linha no mesmo dia: a primeira, sem fechar, não some do Início.
+  await page.getByRole("link", { name: "Montar outra linha" }).click();
+  await page.getByRole("button", { name: "Colar ou digitar" }).click();
+  await page.getByLabel("Lista do dia").fill("outra lista de exemplo");
+  await page.getByRole("button", { name: "Ler a lista" }).click();
+  await page.getByRole("button", { name: "Salvar e montar a rota" }).click();
+  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}(\?salva=1)?$/);
+  await page.goto("/inicio");
+  const aberta = page.getByRole("region", { name: "Linha aberta" });
+  await expect(aberta).toContainText("3 de 3 marcadas");
+  await foto(page, "inicio-linha-aberta", proj);
+  await aberta.getByRole("link", { name: "Fechar agora" }).click();
+  await page.getByRole("dialog", { name: "Fechar o dia" }).getByRole("button", { name: "Fechar o dia" }).click();
+  await expect(page.getByRole("heading", { name: "Finalizado" })).toBeVisible();
+
+  // Apagar: confirma antes, e "Voltar" não apaga.
+  await page.goto("/inicio");
+  const anteriores = page.getByRole("region", { name: "Dias anteriores" });
+  await anteriores.getByRole("button", { name: /^Apagar/ }).click();
+  const confirma = page.getByRole("dialog", { name: "Apagar a linha?" });
+  await page.waitForTimeout(500);
+  await foto(page, "apagar-linha", proj);
+  await confirma.getByRole("button", { name: "Voltar" }).click();
+  await expect(anteriores.getByRole("listitem")).toHaveCount(1);
+  await anteriores.getByRole("button", { name: /^Apagar/ }).click();
+  await confirma.getByRole("button", { name: "Apagar a linha" }).click();
+  await expect(anteriores).toHaveCount(0);
+  await page.reload();
+  await expect(anteriores).toHaveCount(0);
+  await expect(page.getByText("Sua linha de hoje tem")).toBeVisible(); // a outra continua
 });

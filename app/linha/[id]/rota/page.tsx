@@ -12,9 +12,10 @@ export const metadata: Metadata = { title: "Em rota · Minha Linha" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function Rota({ params }: PageProps<"/linha/[id]/rota">) {
+async function Rota({ params, searchParams }: PageProps<"/linha/[id]/rota">) {
   const { user } = await exigirSessao();
   const { id } = await params;
+  const { fechar } = await searchParams;
   if (!UUID.test(id)) notFound();
   const db = getDb();
   const paradas = await lerPontos(db, user.id, id);
@@ -22,7 +23,7 @@ async function Rota({ params }: PageProps<"/linha/[id]/rota">) {
   // Dia fechado: só consulta (a lista mostra o "Finalizado" e deixa reabrir).
   if ((await statusDaLinha(db, user.id, id)) === "encerrada") redirect(`/linha/${id}`);
   const ajustes = await lerAjustes(db, user.id);
-  return <EmRota linhaId={id} paradas={paradas} base={ajustes.base} app={ajustes.appNavegacao} />;
+  return <EmRota linhaId={id} paradas={paradas} base={ajustes.base} app={ajustes.appNavegacao} fechando={fechar === "1"} />;
 }
 
 export default function RotaPage(props: PageProps<"/linha/[id]/rota">) {
