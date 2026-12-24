@@ -12,6 +12,8 @@ export interface StopCardProps {
   endereco: string;
   cidade: string;
   cliente?: string;
+  /** "3 volumes · fundo à esquerda": o que procurar no caminhão. */
+  carga?: string;
   obs?: string;
   /** Motivo de a parada não ter sido feita. */
   motivo?: string;
@@ -30,6 +32,7 @@ export function StopCard({
   endereco,
   cidade,
   cliente,
+  carga,
   obs,
   motivo,
   duvida,
@@ -76,6 +79,12 @@ export function StopCard({
           {/* Com ✓, ✕ ou ? no lugar do número, ele aparece aqui: é por ele que se acha o volume no caminhão. */}
           {status === "feita" || status === "naodeu" || status === "duvidosa" ? <span className="ml-card__now">Parada {n}</span> : null}
         </div>
+        {carga ? (
+          <p className="ml-card__carga">
+            <Icon name="volume" size={24} />
+            {carga}
+          </p>
+        ) : null}
         <p className="ml-card__address">{endereco}</p>
         <p className="ml-card__city">{cidade}</p>
         {cliente ? <p className="ml-card__client">{cliente}</p> : null}

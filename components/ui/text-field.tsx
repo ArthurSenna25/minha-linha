@@ -23,6 +23,8 @@ export interface TextFieldProps {
   type?: "text" | "password";
   autoComplete?: string;
   autoCapitalize?: "none" | "sentences";
+  /** Teclado do celular: "numeric" abre só os números. */
+  inputMode?: "text" | "numeric";
 }
 
 export function idDoCampo(label: string): string {
@@ -48,6 +50,7 @@ export function TextField({
   type = "text",
   autoComplete,
   autoCapitalize,
+  inputMode,
 }: TextFieldProps) {
   const campoId = id ?? idDoCampo(label);
   const describedBy = error ? `${campoId}-err` : hint ? `${campoId}-hint` : undefined;
@@ -69,7 +72,7 @@ export function TextField({
         {label}
       </label>
       <div className="ml-field__row">
-        {multiline ? <textarea {...comum} rows={rows} /> : <input {...comum} type={type} autoComplete={autoComplete} autoCapitalize={autoCapitalize} spellCheck={false} />}
+        {multiline ? <textarea {...comum} rows={rows} /> : <input {...comum} type={type} autoComplete={autoComplete} autoCapitalize={autoCapitalize} inputMode={inputMode} spellCheck={false} />}
         {onVoice ? (
           <button type="button" className="ml-field__voice" onClick={onVoice}>
             <Icon name="mic" />

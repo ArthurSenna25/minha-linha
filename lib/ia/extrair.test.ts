@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { ErroIa, extrairParadas, ESQUEMA_RESPOSTA, MODELOS } = await import("./extrair");
+const { ErroIa, extrairParadas, ESQUEMA_RESPOSTA, ESQUEMA_SIMPLES, MODELOS } = await import("./extrair");
 
 const CHAVE = "chave-falsa-de-teste";
 const okGemini = (obj: unknown) =>
@@ -18,7 +18,9 @@ const resposta = {
       horarioDe: null,
       horarioAte: "14h",
       prioridade: false,
-      observacao: "3 caixas",
+      observacao: null,
+      volumes: 3,
+      lugar: null,
       trecho: "Getulina: Oficina Fictícia, R. Sete 300, até 14h, 3 caixas",
     },
   ],
@@ -31,7 +33,7 @@ describe("extrairParadas (Gemini simulado)", () => {
   it("manda chave no cabeçalho (nunca na URL), esquema JSON e devolve paradas normalizadas", async () => {
     const f = vi.fn(async () => okGemini(resposta));
     const paradas = await extrairParadas({ tipo: "texto", texto: "lista exemplo" }, f);
-    expect(paradas).toEqual([expect.objectContaining({ tipo: "coleta", cidade: "Getulina", horarioAte: "14:00" })]);
+    expect(paradas).toEqual([expect.objectContaining({ tipo: "coleta", cidade: "Getulina", horarioAte: "14:00", volumes: 3 })]);
 
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain(`${MODELOS[0]}:generateContent`);
@@ -56,6 +58,16 @@ describe("extrairParadas (Gemini simulado)", () => {
       .mockResolvedValueOnce(okGemini(resposta));
     await expect(extrairParadas({ tipo: "texto", texto: "x y z" }, f)).resolves.toHaveLength(1);
     expect(String(f.mock.calls[1][0])).toContain(MODELOS[1]);
+  });
+
+  it("Gemini recusa o esquema com volumes e lugar: a lista é lida sem eles", async () => {
+    const semNovos = { paradas: resposta.paradas.map((p) => Object.fromEntries(Object.entries(p).filter(([k]) => k !== "volumes" && k !== "lugar"))) };
+    const f = vi.fn().mockResolvedValueOnce(new Response("{}", { status: 400 })).mockResolvedValueOnce(okGemini(semNovos));
+    await expect(extrairParadas({ tipo: "texto", texto: "x y z" }, f)).resolves.toMatchObject([{ cidade: "Getulina", volumes: null, lugar: "" }]);
+    expect(String(f.mock.calls[1][0])).toContain(MODELOS[0]);
+    expect(JSON.parse(String(f.mock.calls[1][1].body)).generationConfig.responseJsonSchema).toEqual(ESQUEMA_SIMPLES);
+    expect(JSON.stringify(ESQUEMA_SIMPLES)).not.toMatch(/volumes|lugar/);
+    expect(JSON.stringify(ESQUEMA_SIMPLES)).toContain("observacao");
   });
 
   it("cota grátis esgotada nos dois: erro de cota (o app cai no modo manual)", async () => {

@@ -13,7 +13,7 @@ import { abrirComo } from "@/lib/db/como-usuario";
 import * as schema from "@/lib/db/schema";
 import { confirmarPonto } from "@/lib/geo/geocodificar";
 import { paradaVazia } from "@/lib/ia/esquema";
-import { apagarLinha, dadosDaLinha, diasFechados, editarParada, lerLinha, lerPontos, limparLinhasVencidas, linhaDeHoje, linhasAbertas, linhasDoDia, salvarLinha } from "@/lib/linha/linha";
+import { apagarLinha, guardarLugar, dadosDaLinha, diasFechados, editarParada, lerLinha, lerPontos, limparLinhasVencidas, linhaDeHoje, linhasAbertas, linhasDoDia, salvarLinha } from "@/lib/linha/linha";
 import { fecharDia, iniciarRota, marcarParada, reabrirDia } from "@/lib/rota/andamento";
 import { reordenarParadas } from "@/lib/rota/db";
 import { acrescentarParadas, enviarLinha, lerDia, salvarRascunhos, trazerDeVolta } from "./painel";
@@ -74,6 +74,20 @@ describe("montar e enviar", () => {
     expect(await como("moto", (d) => linhasDoDia(d, "moto"))).toMatchObject([{ id: l.id, empresa: "Transportadora Exemplo", total: 2, marcadas: 0, hoje: true, status: "rascunho" }]);
     expect((await como("moto", (d) => lerPontos(d, "moto", l.id)))!.map((p) => [p.endereco, p.documento])).toEqual([["Rua Dois, 2", "NF 1001"], ["Rua Um, 1", "NF 1001"]]);
     expect(await contar("evento", `tipo = 'linha_enviada' and autor_id = 'desp'`)).toBe(1);
+  });
+
+  it("volumes vêm da empresa e o motorista não muda; o lugar no caminhão é só dele", async () => {
+    const l = await enviada("moto", [par("Rua Um, 1", { volumes: 3 })]);
+    const [p] = (await como("moto", (d) => lerPontos(d, "moto", l.id)))!;
+    expect([p.volumes, p.lugar]).toEqual([3, ""]);
+    expect(await como("moto", (d) => guardarLugar(d, "moto", p.id, "fundo esquerda"))).toBe(true);
+    expect((await como("moto", (d) => lerPontos(d, "moto", l.id)))![0]).toMatchObject({ volumes: 3, lugar: "fundo esquerda" });
+    await expect(como("moto", (d) => d.update(schema.parada).set({ volumes: 9 }))).rejects.toThrow();
+    expect(await como("moto2", (d) => guardarLugar(d, "moto2", p.id, "frente"))).toBe(false);
+    expect(await como("outromoto", (d) => guardarLugar(d, "outromoto", p.id, "frente"))).toBe(false);
+    expect((await linhaDe("moto"))!.paradas[0].volumes).toBe(3);
+    await expect(pg.exec("update parada set lugar = 'teto'")).rejects.toThrow();
+    await expect(pg.exec("update parada set volumes = 0")).rejects.toThrow();
   });
 
   it("passar uma parada para outro motorista mexe nas duas linhas de uma vez", async () => {

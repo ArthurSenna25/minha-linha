@@ -22,6 +22,10 @@ describe("lista colada ou planilha", () => {
     const p = ler('Cliente,Logradouro,Número,Bairro,Cidade\r\n"Bazar ""Demo"", Ltda",Rua Um,12,Centro,Lins\r\n');
     expect(p[0]).toMatchObject({ cliente: 'Bazar "Demo", Ltda', endereco: "Rua Um, 12 - Centro", cidade: "Lins" });
   });
+  it("coluna de volumes; o que não é um número só vai para o recado", () => {
+    const p = ler("Nota\tDestinatário\tEndereço\tMunicípio\tVolumes\n7001\tPadaria Amostra\tRua Quinze, 88\tPromissão\t3\n7002\tLoja Teste\tRua Um, 1\tLins\t2 cx + 1 palete\n7003\tBazar\tRua Dois, 2\tLins\t\n");
+    expect(p.map((x) => [x.documento, x.volumes, x.observacao])).toEqual([["NF 7001", 3, ""], ["NF 7002", null, "Volumes: 2 cx + 1 palete"], ["NF 7003", null, ""]]);
+  });
   it("só endereços, um por linha; inverter troca a ordem", () => {
     expect(ler("Rua Um, 1\nRua Dois, 2\n\n", true).map((x) => x.endereco)).toEqual(["Rua Dois, 2", "Rua Um, 1"]);
   });

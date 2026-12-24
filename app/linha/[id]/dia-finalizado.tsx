@@ -8,6 +8,7 @@ import { Button, StopCard } from "@/components/ui";
 import type { ParadaRota } from "@/lib/linha/linha";
 import { contarDia, frasesDoDia, resumirDia, textoDoResumo } from "@/lib/rota/dia";
 import { reabrirDiaAcao } from "./acoes";
+import { EsquecerCopia } from "./guardar-copia";
 
 /** Dia fechado: o que ficou vem primeiro (com o motivo); as feitas ficam recolhidas. */
 export function DiaFinalizado({ linhaId, paradas, dataExtenso, guardada, daEmpresa }: { linhaId: string; paradas: ParadaRota[]; dataExtenso: string; guardada: string | null; daEmpresa: boolean }) {
@@ -54,6 +55,7 @@ export function DiaFinalizado({ linhaId, paradas, dataExtenso, guardada, daEmpre
 
   return (
     <div className="flex flex-col gap-4 pb-8">
+      <EsquecerCopia linhaId={linhaId} />
       <header className="flex flex-col gap-2">
         <h1 className="text-metrica">Finalizado</h1>
         <p className="text-apoio first-letter:uppercase text-ink-muted">{dataExtenso}</p>

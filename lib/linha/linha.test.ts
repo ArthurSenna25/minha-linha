@@ -30,7 +30,7 @@ describe("salvar e ler a linha", () => {
   it("cria a linha de hoje com as paradas na ordem e lê de volta igual", async () => {
     const paradas = [
       p({ tipo: "coleta", cliente: "Oficina Fictícia", horarioAte: "14:00", prioridade: true, trecho: "coleta oficina" }),
-      p({ endereco: "Avenida Exemplo, 2", cidade: "Promissão", horarioDe: "08:00", horarioAte: "10:00", observacao: "2 caixas" }),
+      p({ endereco: "Avenida Exemplo, 2", cidade: "Promissão", horarioDe: "08:00", horarioAte: "10:00", observacao: "Portão azul", volumes: 2, lugar: "fundo esquerda" }),
     ];
     const id = await salvarLinha(db, "u1", { paradas });
     expect(id).toBeTruthy();

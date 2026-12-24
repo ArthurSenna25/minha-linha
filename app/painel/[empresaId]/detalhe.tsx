@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type HTMLInputTypeAttribute } from "react"
 import { Icon } from "@/components/ui";
 import type { LinhaPainel, ParadaPainel } from "@/lib/painel/regras";
 import { textoDoHorario } from "@/lib/painel/regras";
+import { lerVolumes } from "@/lib/linha/carga";
 import { EscolherMotorista, Situacao, Tipo, TIPO, type Outro } from "./linha";
 
 /** Campo que só grava ao sair dele (ou no Enter): digitar não dispara uma gravação por letra. */
@@ -102,7 +103,8 @@ export function Detalhe({ linha, paradas, i, editavel, outros, onFechar, onMudar
             <Campo rotulo="Endereço" valor={p.endereco} max={200} dica="Rua e número" onGravar={(endereco) => mudar({ endereco })} />
             <Campo rotulo="Cidade" valor={p.cidade} max={80} onGravar={(cidade) => mudar({ cidade })} />
             <Campo rotulo="Cliente" valor={p.cliente} max={120} onGravar={(cliente) => mudar({ cliente })} />
-            <Campo rotulo="Nota ou volumes" valor={p.documento} max={60} onGravar={(documento) => mudar({ documento })} />
+            <Campo rotulo="Nota ou conhecimento" valor={p.documento} max={60} onGravar={(documento) => mudar({ documento })} />
+            <Campo rotulo="Volumes" tipo="number" valor={String(p.volumes ?? "")} dica="Quantos" onGravar={(v) => mudar({ volumes: lerVolumes(v) })} />
             <div className="pn-duo">
               <Campo rotulo="A partir de" tipo="time" valor={p.horarioDe} onGravar={(horarioDe) => mudar({ horarioDe })} />
               <Campo rotulo="Até" tipo="time" valor={p.horarioAte} onGravar={(horarioAte) => mudar({ horarioAte })} />
@@ -138,7 +140,8 @@ export function Detalhe({ linha, paradas, i, editavel, outros, onFechar, onMudar
                 [
                   ["Cidade", p.cidade],
                   ["Cliente", p.cliente],
-                  ["Nota ou volumes", p.documento],
+                  ["Nota ou conhecimento", p.documento],
+                  ["Volumes", p.volumes],
                   ["Horário", textoDoHorario(p)],
                   ["Prioridade", p.prioridade ? "Sim" : ""],
                   ["Recado", p.observacao],

@@ -12,7 +12,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "../../lib/db/schema";
 import { criarAuth } from "../../lib/auth/config";
 import { criarConta } from "../../lib/auth/conta";
-import { E2E, PROJETOS, usuarioAdmin, usuarioArrastar, usuarioBloqueio, usuarioConta, usuarioColega, usuarioConvidado, usuarioDespachante, usuarioDoDia, usuarioFotos, usuarioLinha, usuarioMapa, usuarioMotorista, usuarioRota } from "./dados";
+import { E2E, PROJETOS, usuarioAdmin, usuarioArrastar, usuarioBloqueio, usuarioConta, usuarioColega, usuarioConvidado, usuarioDespachante, usuarioDoDia, usuarioFotos, usuarioLinha, usuarioMapa, usuarioMotorista, usuarioRota, usuarioSemSinal } from "./dados";
 
 /** Empresa já com gente dentro: o caminho do convite tem teste próprio em convite.spec. */
 async function empresaPronta(auth: ReturnType<typeof criarAuth>, db: ReturnType<typeof drizzle<typeof schema>>, projeto: string) {
@@ -41,6 +41,7 @@ async function main() {
     await criarConta(auth, { usuario: usuarioRota(p), nome: "Rota Exemplo", senha: E2E.senha });
     await criarConta(auth, { usuario: usuarioFotos(p), nome: "Fotos Exemplo", senha: E2E.senha });
     await criarConta(auth, { usuario: usuarioLinha(p), nome: "Linha Exemplo", senha: E2E.senha });
+    await criarConta(auth, { usuario: usuarioSemSinal(p), nome: "Sem Sinal Exemplo", senha: E2E.senha });
     await criarConta(auth, { usuario: usuarioConta(p), nome: "Conta Exemplo", senha: E2E.senha });
     await criarConta(auth, { usuario: usuarioAdmin(p), nome: "Painel Exemplo", senha: E2E.senha }, { administrador: true });
     await criarConta(auth, { usuario: usuarioConvidado(p), nome: "Motorista Convidado", senha: E2E.senha });

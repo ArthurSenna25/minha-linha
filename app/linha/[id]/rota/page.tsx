@@ -24,8 +24,8 @@ async function Rota({ params, searchParams }: PageProps<"/linha/[id]/rota">) {
   if (!l) notFound();
   // Dia fechado: só consulta (a lista mostra o "Finalizado" e deixa reabrir).
   if (l.status === "encerrada") redirect(`/linha/${id}`);
-  const { paradas, ajustes } = l;
-  return <EmRota linhaId={id} paradas={paradas} base={ajustes.base} app={ajustes.appNavegacao} fechando={fechar === "1"} daEmpresa={!!l.dados?.empresa} />;
+  const { paradas, ajustes, dados } = l;
+  return <EmRota linhaId={id} paradas={paradas} base={ajustes.base} app={ajustes.appNavegacao} fechando={fechar === "1"} daEmpresa={!!dados?.empresa} copia={dados ? { usuarioId: user.id, data: dados.data } : undefined} />;
 }
 
 export default function RotaPage(props: PageProps<"/linha/[id]/rota">) {
