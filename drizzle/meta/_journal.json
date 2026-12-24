@@ -50,6 +50,13 @@
       "when": 1798121491755,
       "tag": "0006_empresas_e_papeis",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798123089091,
+      "tag": "0007_linha_enviada",
+      "breakpoints": true
     }
   ]
 }

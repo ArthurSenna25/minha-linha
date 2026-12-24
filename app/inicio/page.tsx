@@ -7,7 +7,7 @@ import { NOME_PAPEL, papeisQuePodeDar, podeMontarLinha } from "@/lib/acesso/regr
 import { exigirSessao } from "@/lib/auth";
 import { comoUsuario } from "@/lib/db/como-usuario";
 import { ApagarLinha } from "@/app/linha/apagar-linha";
-import { dataPorExtenso, diasFechados, guardadaAte, limparLinhasVencidas, linhaDeHoje, linhasAbertas } from "@/lib/linha/linha";
+import { dataPorExtenso, diasFechados, guardadaAte, limparLinhasVencidas, linhaDeHoje, linhasAbertas, linhasDoDia, type LinhaDoDia } from "@/lib/linha/linha";
 import { frasesDoDia } from "@/lib/rota/dia";
 import { sair } from "../entrar/acoes";
 import { FormSair } from "../entrar/form-sair";
@@ -17,17 +17,61 @@ export const metadata: Metadata = { title: "Início · Minha Linha" };
 // Link com cara de botão (mesmas classes do Button), para navegar sem JS.
 const botao = (variante: "primary" | "secondary") => `ml-btn ml-btn--${variante} no-underline`;
 
+/** O que a empresa enviou. Fica embaixo de "Montar": quem não é de empresa nenhuma nem vê esta parte. */
+function SeguirLinhaDoDia({ linhas }: { linhas: LinhaDoDia[] }) {
+  const deHoje = linhas.filter((l) => l.hoje);
+  const queVem = linhas.filter((l) => !l.hoje);
+  const paradas = (n: number) => `${n} ${n === 1 ? "parada" : "paradas"}`;
+  return (
+    <section aria-label="Linha do dia" className="flex flex-col gap-4 border-t-2 border-line-subtle pt-6">
+      {deHoje.map((l) => (
+        <div key={l.id} className="flex flex-col gap-3">
+          <p className="text-corpo">
+            A {l.empresa} enviou a linha de hoje: <strong>{paradas(l.total)}</strong>
+            {l.marcadas ? `, ${l.marcadas} já ${l.marcadas === 1 ? "marcada" : "marcadas"}` : ""}.<span className="block text-apoio text-ink-muted">Chegou às {l.enviadaAs}</span>
+          </p>
+          {l.status === "encerrada" ? <p className="ml-tag ml-tag--feita">Dia finalizado</p> : null}
+          <Link href={l.status === "em_rota" ? `/linha/${l.id}/rota` : `/linha/${l.id}`} prefetch={false} className={botao(l.status === "encerrada" ? "secondary" : "primary")}>
+            <span className="ml-btn__label">{l.status === "encerrada" ? "Ver a linha do dia" : l.status === "em_rota" ? "Continuar a linha do dia" : "Seguir linha do dia"}</span>
+          </Link>
+        </div>
+      ))}
+      {deHoje.length ? null : (
+        <div className="flex flex-col gap-1">
+          <h2 className="text-corpo-forte font-bold">Seguir linha do dia</h2>
+          <p className="text-apoio text-ink-muted">A linha de hoje ainda não chegou. Quando o despachante enviar, ela aparece aqui.</p>
+        </div>
+      )}
+      {queVem.map((l) => (
+        <Link key={l.id} href={`/linha/${l.id}`} prefetch={false} className="flex min-h-14 items-center justify-between gap-3 rounded-lg border-2 border-border px-4 py-2 no-underline">
+          <span>
+            <span className="block text-corpo-forte first-letter:uppercase">{dataPorExtenso(l.data)}</span>
+            <span className="text-apoio text-ink-muted">Já chegou: {paradas(l.total)}</span>
+          </span>
+          <span className="text-corpo font-semibold underline underline-offset-4">Ver</span>
+        </Link>
+      ))}
+    </section>
+  );
+}
+
 async function Painel() {
   const { user } = await exigirSessao();
   if (user.administrador) redirect("/empresas");
   const primeiroNome = user.name.split(" ")[0];
   // A limpeza dos 3 dias roda aqui, só nas linhas de quem abriu. Se falhar, o Início abre igual.
   await comoUsuario(user.id, (db) => limparLinhasVencidas(db, user.id)).catch((e) => console.error("[limpeza] falha:", e instanceof Error ? e.message : "erro"));
-  const { hoje, historico, abertas, empresas, esperando } = await comoUsuario(user.id, async (db) => {
+  const { hoje, enviadas, historico, abertas, empresas, esperando } = await comoUsuario(user.id, async (db) => {
     const hoje = await linhaDeHoje(db, user.id);
-    return { hoje, historico: await diasFechados(db, user.id), abertas: await linhasAbertas(db, user.id, hoje?.id), empresas: await minhasEmpresas(db, user.id), esperando: await convitesEsperando(db) };
+    const empresas = await minhasEmpresas(db, user.id);
+    const enviadas = empresas.length ? await linhasDoDia(db, user.id) : [];
+    const naTela = [...(hoje ? [hoje.id] : []), ...enviadas.map((l) => l.id)];
+    return { hoje, enviadas, empresas, historico: await diasFechados(db, user.id), abertas: await linhasAbertas(db, user.id, naTela), esperando: await convitesEsperando(db) };
   });
   const montar = podeMontarLinha(empresas.flatMap((e) => e.papeis), false);
+  const dirige = empresas.some((e) => e.papeis.includes("motorista"));
+  // Um botão principal por tela: com linha da empresa por fazer, o destaque é ela.
+  const temDoDia = enviadas.some((l) => l.hoje && l.status !== "encerrada");
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-metrica">Olá, {primeiroNome}</h1>
@@ -39,9 +83,14 @@ async function Painel() {
       {empresas
         .filter((e) => papeisQuePodeDar(e.papeis).length)
         .map((e) => (
-          <Link key={e.id} href={`/pessoas/${e.id}`} className={botao(montar ? "secondary" : "primary")}>
-            <span className="ml-btn__label">Pessoas da {e.nome}</span>
-          </Link>
+          <div key={e.id} className="flex flex-col gap-3">
+            <Link href={`/painel/${e.id}`} className={botao(montar ? "secondary" : "primary")}>
+              <span className="ml-btn__label">Linhas da {e.nome}</span>
+            </Link>
+            <Link href={`/pessoas/${e.id}`} className={botao("secondary")}>
+              <span className="ml-btn__label">Pessoas da {e.nome}</span>
+            </Link>
+          </div>
         ))}
       {abertas.map((a) => (
         <section key={a.id} aria-label="Linha aberta" className="flex flex-col gap-3 rounded-lg border-2 border-border p-4">
@@ -55,7 +104,7 @@ async function Painel() {
             <Link href={`/linha/${a.id}`} prefetch={false} className="ml-btn ml-btn--text no-underline">
               <span className="ml-btn__label">Ver a linha</span>
             </Link>
-            <ApagarLinha linhaId={a.id} dia={dataPorExtenso(a.data)} />
+            <ApagarLinha linhaId={a.id} dia={dataPorExtenso(a.data)} daEmpresa={a.daEmpresa} />
           </div>
         </section>
       ))}
@@ -66,11 +115,11 @@ async function Painel() {
           </p>
           {hoje.status === "encerrada" ? <p className="ml-tag ml-tag--feita">Dia finalizado</p> : null}
           {hoje.status === "em_rota" ? (
-            <Link href={`/linha/${hoje.id}/rota`} className={botao("primary")}>
+            <Link href={`/linha/${hoje.id}/rota`} className={botao(temDoDia ? "secondary" : "primary")}>
               <span className="ml-btn__label">Continuar a rota</span>
             </Link>
           ) : null}
-          <Link href={`/linha/${hoje.id}`} className={botao(hoje.status === "em_rota" ? "secondary" : "primary")}>
+          <Link href={`/linha/${hoje.id}`} className={botao(hoje.status === "em_rota" || temDoDia ? "secondary" : "primary")}>
             <span className="ml-btn__label">Ver minha linha</span>
           </Link>
           {montar ? (
@@ -80,10 +129,11 @@ async function Painel() {
           ) : null}
         </div>
       ) : montar ? (
-        <Link href="/linha/nova" className={botao("primary")}>
+        <Link href="/linha/nova" className={botao(temDoDia ? "secondary" : "primary")}>
           <span className="ml-btn__label">Montar minha linha</span>
         </Link>
       ) : null}
+      {dirige ? <SeguirLinhaDoDia linhas={enviadas} /> : null}
       {historico.length ? (
         <section aria-label="Dias anteriores" className="flex flex-col gap-2">
           <h2 className="text-rotulo text-ink-muted">Dias anteriores</h2>
@@ -97,7 +147,7 @@ async function Painel() {
                     <span className="text-apoio text-ink-muted">{frasesDoDia({ feitas: d.feitas, naoFeitas: d.naoFeitas, semMarcar: d.total - d.feitas - d.naoFeitas })}</span>
                     {ate ? <span className="text-apoio text-ink-muted">Fica guardada até {ate.slice(8)}/{ate.slice(5, 7)}</span> : null}
                   </Link>
-                  <ApagarLinha linhaId={d.id} dia={dataPorExtenso(d.data)} />
+                  <ApagarLinha linhaId={d.id} dia={dataPorExtenso(d.data)} daEmpresa={d.daEmpresa} />
                 </li>
               );
             })}

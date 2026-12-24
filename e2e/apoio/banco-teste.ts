@@ -6,12 +6,28 @@
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "../../lib/db/schema";
 import { criarAuth } from "../../lib/auth/config";
 import { criarConta } from "../../lib/auth/conta";
-import { E2E, PROJETOS, usuarioAdmin, usuarioArrastar, usuarioBloqueio, usuarioConta, usuarioConvidado, usuarioFotos, usuarioLinha, usuarioMapa, usuarioMotorista, usuarioRota } from "./dados";
+import { E2E, PROJETOS, usuarioAdmin, usuarioArrastar, usuarioBloqueio, usuarioConta, usuarioColega, usuarioConvidado, usuarioDespachante, usuarioDoDia, usuarioFotos, usuarioLinha, usuarioMapa, usuarioMotorista, usuarioRota } from "./dados";
+
+/** Empresa já com gente dentro: o caminho do convite tem teste próprio em convite.spec. */
+async function empresaPronta(auth: ReturnType<typeof criarAuth>, db: ReturnType<typeof drizzle<typeof schema>>, projeto: string) {
+  const [e] = await db.insert(schema.empresa).values({ nome: E2E.empresa }).returning({ id: schema.empresa.id });
+  const pessoas = [
+    [usuarioDespachante(projeto), "Despachante Exemplo", "despachante"],
+    [usuarioDoDia(projeto), "Bruno Exemplo", "motorista"],
+    [usuarioColega(projeto), "Carla Exemplo", "motorista"],
+  ] as const;
+  for (const [usuario, nome, papel] of pessoas) {
+    await criarConta(auth, { usuario, nome, senha: E2E.senha });
+    const [u] = await db.select({ id: schema.usuario.id }).from(schema.usuario).where(eq(schema.usuario.username, usuario));
+    await db.insert(schema.vinculo).values({ empresaId: e.id, usuarioId: u.id, papel });
+  }
+}
 
 async function main() {
   const pg = await PGlite.create();
@@ -29,6 +45,7 @@ async function main() {
     await criarConta(auth, { usuario: usuarioAdmin(p), nome: "Painel Exemplo", senha: E2E.senha }, { administrador: true });
     await criarConta(auth, { usuario: usuarioConvidado(p), nome: "Motorista Convidado", senha: E2E.senha });
     await criarConta(auth, { usuario: usuarioArrastar(p), nome: "Arrastar Exemplo", senha: E2E.senha });
+    await empresaPronta(auth, db, p);
   }
 
   const server = new PGLiteSocketServer({ db: pg, port: E2E.portaBanco, host: "127.0.0.1", maxConnections: 10 });

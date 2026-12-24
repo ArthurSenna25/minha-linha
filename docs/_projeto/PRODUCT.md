@@ -6,7 +6,7 @@
 4. **Proposta de valor:** fale ou fotografe a lista do dia e receba a rota pronta, na mesma ordem da lista; cada parada abre no seu Waze/Maps com 1 toque; você sempre sabe o que falta.
 5. **Telas:** 13 (PLANO-MESTRE §5; detalhes em UX-E-USABILIDADE).
 6. **Premissas:** PLANO-MESTRE §10.
-7. **Fora de escopo (Won't, v1):** app nativo/loja · painel de gestor · multi-empresa · pagamento · rastreamento ao vivo · assinatura/foto de canhoto · integração com TMS da transportadora · navegação própria (turn-by-turn) · modo offline completo · notificações push · múltiplos veículos.
+7. **Fora de escopo (Won't, v1):** app nativo/loja · pagamento · rastreamento ao vivo · assinatura/foto de canhoto · integração com TMS da transportadora · navegação própria (turn-by-turn) · modo offline completo · notificações push · múltiplos veículos. *(Painel do despachante e várias empresas entraram no escopo em 24/12/2026: ADR-011 e ADR-012.)*
 
 ## 9. Histórias principais (critérios de aceite)
 

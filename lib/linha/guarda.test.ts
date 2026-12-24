@@ -86,7 +86,7 @@ describe("linha esquecida aberta", () => {
     await marcarParada(db, "u1", { linhaId: ontem, paradaId: p.id, situacao: "feita" });
     const hoje = await nova();
     expect((await linhaDeHoje(db, "u1"))?.id).toBe(hoje);
-    const abertas = await linhasAbertas(db, "u1", hoje);
+    const abertas = await linhasAbertas(db, "u1", [hoje]);
     expect(abertas.map((a) => [a.id, a.marcadas, a.total])).toEqual([[ontem, 1, 1]]);
   });
 });

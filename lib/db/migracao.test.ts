@@ -49,6 +49,7 @@ describe("migração do banco (Postgres local, PGlite)", () => {
     const politicas = await pg.query<{ t: string; r: string }>(`select distinct tablename t, array_to_string(roles, ',') r from pg_policies where schemaname = 'public' order by 1`);
     expect(politicas.rows).toEqual(["empresa", "endereco_salvo", "evento", "evento_seguranca", "geo_cache", "linha", "link_acesso", "parada", "uso_api", "usuario", "vinculo"].map((x) => ({ t: x, r: "app_web" })));
 
+    await desfazer(pg, "0007_linha_enviada.down.sql");
     await desfazer(pg, "0006_empresas_e_papeis.down.sql");
     await desfazer(pg, "0005_trava_por_usuario.down.sql");
     const papel = await pg.query(`select 1 from pg_roles where rolname = 'app_web'`);

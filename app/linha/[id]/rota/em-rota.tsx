@@ -12,6 +12,7 @@ import { paraPlano, trajetoDoDia } from "@/lib/rota/plano";
 import { useAoVoltar } from "../ao-voltar";
 import { FecharDia } from "../fechar-dia";
 import { Motivos } from "../motivos";
+import { ParadasNovas } from "../paradas-novas";
 import { useMarcas } from "../usar-marcas";
 
 interface Props {
@@ -21,6 +22,8 @@ interface Props {
   app: AppNavegacao;
   /** Veio de "Fechar agora" no Início: já abre o resumo do dia. */
   fechando?: boolean;
+  /** Linha enviada pela empresa: pode ganhar paradas no fim durante o dia. */
+  daEmpresa?: boolean;
 }
 
 /** Hora de agora em Brasília, em minutos desde 00:00 (o motorista pode estar com o relógio em outro fuso). */
@@ -33,7 +36,7 @@ function minutosAgoraBrasilia(): number {
 }
 
 /** Tela C: mapa no alto, a parada atual em cartão grande e os botões sempre ao alcance do polegar. */
-export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = false }: Props) {
+export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = false, daEmpresa = false }: Props) {
   const marcas = useMarcas(linhaId, doServidor);
   const { paradas, foco, naoEnviadas, desfazer, voltar } = marcas;
   const online = useSyncExternalStore(
@@ -94,6 +97,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = fal
     return (
       <div className="flex flex-col gap-4 px-4 py-8">
         <h1 className="text-metrica">Linha concluída</h1>
+        {daEmpresa ? <ParadasNovas linhaId={linhaId} total={paradas.length} /> : null}
         <p className="text-corpo">
           <strong>{concluidas.length - naoDeu.length}</strong> feitas · <strong>{naoDeu.length}</strong> não {naoDeu.length === 1 ? "feita" : "feitas"}
         </p>
@@ -154,6 +158,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = fal
         </div>
         <DayProgress done={concluidas.length} total={paradas.length} coletasFaltando={coletasFaltando} entregasFaltando={entregasFaltando} />
         {!online || naoEnviadas ? <OfflineBanner /> : null}
+        {daEmpresa ? <ParadasNovas linhaId={linhaId} total={paradas.length} /> : null}
       </div>
 
       <div className="px-4 pt-3">
@@ -161,7 +166,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = fal
       </div>
 
       <div className="flex flex-1 flex-col gap-3 px-4 py-3 pb-4">
-        <StopCard n={numero(atual)} status="atual" tipo={atual.tipo} endereco={atual.endereco || atual.cliente || "Sem endereço"} cidade={atual.cidade} cliente={atual.endereco ? atual.cliente : undefined} obs={[atual.prioridade ? "Prioridade" : "", atual.janelaAte ? `Até ${atual.janelaAte}` : atual.janelaDe ? `Às ${atual.janelaDe}` : "", atual.observacao].filter(Boolean).join(" · ") || undefined}>
+        <StopCard n={numero(atual)} status="atual" tipo={atual.tipo} endereco={atual.endereco || atual.cliente || "Sem endereço"} cidade={atual.cidade} cliente={atual.endereco ? atual.cliente : undefined} obs={[atual.prioridade ? "Prioridade" : "", atual.janelaAte ? `Até ${atual.janelaAte}` : atual.janelaDe ? `Às ${atual.janelaDe}` : "", atual.documento ? `Nota ${atual.documento}` : "", atual.observacao].filter(Boolean).join(" · ") || undefined}>
           {prevAtual ? (
             <p className={prevAtual.atrasoMin > 0 ? "ml-tag ml-tag--duvidosa" : "text-apoio"}>
               Chega ~<strong>{relogio(prevAtual.chegadaMin + prevAtual.esperaMin)}</strong>

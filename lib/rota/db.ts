@@ -5,14 +5,15 @@
 import { and, eq } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
 import { linha, parada } from "@/lib/db/schema";
+import { propriaDe } from "@/lib/linha/linha";
 
-/** Grava a ordem escolhida pelo motorista. `ids` precisa ser exatamente as paradas da linha. */
+/** Grava a ordem escolhida pelo motorista na linha que ele montou. `ids` precisa ser exatamente as paradas da linha. */
 export async function reordenarParadas(db: BancoPg, usuarioId: string, linhaId: string, ids: string[]): Promise<boolean> {
   return db.transaction(async (tx) => {
     const [l] = await tx
       .select({ id: linha.id })
       .from(linha)
-      .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)))
+      .where(and(eq(linha.id, linhaId), propriaDe(usuarioId)))
       .for("update");
     if (!l) return false;
     const atuais = await tx.select({ id: parada.id }).from(parada).where(eq(parada.linhaId, linhaId));

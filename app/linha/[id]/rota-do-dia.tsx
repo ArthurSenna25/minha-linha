@@ -17,6 +17,7 @@ import { useAoVoltar } from "./ao-voltar";
 import { ApagarLinha } from "@/app/linha/apagar-linha";
 import { porFazer } from "@/lib/rota/dia";
 import { useArrastar } from "./arrastar";
+import { ParadasNovas } from "./paradas-novas";
 import { Saida } from "./saida";
 
 const SAIDA_PADRAO = "08:00";
@@ -31,6 +32,8 @@ interface Props {
   base: { lat: number; lng: number; endereco: string } | null;
   status: "rascunho" | "montada" | "em_rota" | "encerrada";
   dataExtenso: string;
+  /** Quem enviou a linha. Com empresa, endereço e ordem ficam como vieram; null = ele mesmo montou. */
+  empresa: string | null;
 }
 
 function resumo(p: ParadaRota): string {
@@ -39,15 +42,16 @@ function resumo(p: ParadaRota): string {
   if (p.janelaDe && p.janelaAte) partes.push(`Das ${p.janelaDe} às ${p.janelaAte}`);
   else if (p.janelaDe) partes.push(`Às ${p.janelaDe}`);
   else if (p.janelaAte) partes.push(`Até ${p.janelaAte}`);
+  if (p.documento) partes.push(`Nota ${p.documento}`);
   if (p.observacao) partes.push(p.observacao);
   return partes.join(" · ");
 }
 
-function situacao(p: ParadaRota): { status: StopStatus; duvida?: string } {
+function situacao(p: ParadaRota, daEmpresa: boolean): { status: StopStatus; duvida?: string } {
   if (p.status === "feita") return { status: "feita" };
   if (p.status === "nao_deu") return { status: "naodeu" };
   if (p.status === "pulada") return { status: "depois" };
-  if (p.lat == null) return { status: "duvidosa", duvida: "não achei no mapa. Toque em Editar e confira a rua e a cidade" };
+  if (p.lat == null) return { status: "duvidosa", duvida: daEmpresa ? "não achei no mapa. A navegação abre pelo endereço escrito" : "não achei no mapa. Toque em Editar e confira a rua e a cidade" };
   if (p.qualidade === "aproximada") return { status: "duvidosa", duvida: "ponto aproximado" };
   return { status: "pendente" };
 }
@@ -57,7 +61,7 @@ const post = (url: string, corpo: unknown) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
 
 /** A linha do dia: mapa no alto, paradas embaixo; o motorista confirma ou move o ponto de cada uma. */
-export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExtenso }: Props) {
+export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExtenso, empresa }: Props) {
   const router = useRouter();
   // A ordem mudada na tela vale só para os dados do servidor em que foi feita; quando chegam novos, vale o banco.
   const [local, setOrdemLocal] = useState<{ de: ParadaRota[]; ids: string[] } | null>(null);
@@ -114,13 +118,13 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
       .then(async (r) => {
         const j = (await r.json()) as { achadas?: number; naoAchadas?: number; semCota?: boolean; erro?: string };
         if (!r.ok) setAviso(j.erro ?? "Não consegui achar os endereços agora.");
-        else if (j.semCota) setAviso("A busca de endereços acabou por hoje. Toque em “Editar” nas paradas que faltam e confira o endereço.");
-        else if (j.naoAchadas) setAviso(`Não achei ${j.naoAchadas} ${j.naoAchadas === 1 ? "endereço" : "endereços"} no mapa (marcados com “?”). Toque em “Editar” e confira a rua e a cidade.`);
+        else if (j.semCota) setAviso(empresa ? "A busca de endereços acabou por hoje. Nas paradas que faltam, a navegação abre pelo endereço escrito." : "A busca de endereços acabou por hoje. Toque em “Editar” nas paradas que faltam e confira o endereço.");
+        else if (j.naoAchadas) setAviso(`Não achei ${j.naoAchadas} ${j.naoAchadas === 1 ? "endereço" : "endereços"} no mapa (marcados com “?”). ${empresa ? "A navegação abre pelo endereço escrito." : "Toque em “Editar” e confira a rua e a cidade."}`);
         router.refresh();
       })
       .catch(() => setAviso("Sem conexão para achar os endereços agora. Tente de novo mais tarde."))
       .finally(() => setAchando(false));
-  }, [linhaId, semPonto.length, router]);
+  }, [linhaId, semPonto.length, router, empresa]);
 
   const pinos: Pino[] = useMemo(
     () =>
@@ -226,7 +230,12 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
   return (
     <div className="flex flex-col gap-4 pb-44">
       <header className="flex flex-col gap-2">
-        <h1 className="text-metrica">Minha linha</h1>
+        <h1 className="text-metrica">{empresa ? "Linha do dia" : "Minha linha"}</h1>
+        {empresa ? (
+          <p className="text-apoio text-ink-muted">
+            Enviada pela {empresa} para {dataExtenso}
+          </p>
+        ) : null}
         <p className="text-corpo" aria-live="polite">
           <strong>{paradas.length} {paradas.length === 1 ? "parada" : "paradas"}</strong> · {noMapa} no mapa
           {feitas + naoFeitas > 0 ? <> · {feitas} {feitas === 1 ? "feita" : "feitas"} · {naoFeitas} {naoFeitas === 1 ? "não feita" : "não feitas"}</> : null}
@@ -242,6 +251,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
           </p>
         ) : null}
       </header>
+      {empresa ? <ParadasNovas linhaId={linhaId} total={paradas.length} /> : null}
 
       <section className="flex flex-col gap-3 rounded-lg border-2 border-border p-4" aria-label="Saída e previsão">
         <Saida atual={base ? base.endereco || "Posição salva" : null} onSalvou={() => router.refresh()} />
@@ -315,13 +325,16 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
       <p className="sr-only" role="status" aria-live="polite">
         {anuncio}
       </p>
-      {pendentesIds.length > 1 ? (
+      {empresa ? (
+        <p className="text-apoio text-ink-muted">As paradas estão na ordem do caminhão. Algum endereço errado? Avise o despachante.</p>
+      ) : pendentesIds.length > 1 ? (
         <p className="text-apoio text-ink-muted">A rota segue a ordem da sua lista. Para mudar, segure uma parada e arraste, ou toque em “Editar”.</p>
       ) : null}
       <ol ref={lista} className="flex list-none flex-col gap-3 p-0" aria-label="Paradas na ordem da rota">
         {paradas.map((p, i) => {
-          const s = situacao(p);
-          const movel = porFazer(p);
+          const s = situacao(p, !!empresa);
+          const falta = porFazer(p);
+          const movel = falta && !empresa;
           return (
             <li
               key={p.id}
@@ -341,10 +354,12 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
                 cliente={p.endereco ? p.cliente : undefined}
                 obs={resumo(p) || undefined}
               >
-                {movel && previsao.get(p.id) ? <Chegada p={previsao.get(p.id)!} janelaAte={p.janelaAte} /> : null}
-                <button type="button" className="ml-btn ml-btn--secondary px-3" aria-label={`Editar parada ${i + 1}`} onClick={() => setEditando(p.id)}>
-                  <span className="ml-btn__label">Editar</span>
-                </button>
+                {falta && previsao.get(p.id) ? <Chegada p={previsao.get(p.id)!} janelaAte={p.janelaAte} /> : null}
+                {empresa ? null : (
+                  <button type="button" className="ml-btn ml-btn--secondary px-3" aria-label={`Editar parada ${i + 1}`} onClick={() => setEditando(p.id)}>
+                    <span className="ml-btn__label">Editar</span>
+                  </button>
+                )}
                 {p.lat != null && p.qualidade === "aproximada" ? (
                   <Button variant="secondary" onClick={() => void confirmar(p)}>
                     O ponto está certo
@@ -368,12 +383,12 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, dataExte
         })}
       </ol>
 
-      {status === "rascunho" ? (
+      {status === "rascunho" && !empresa ? (
         <Link href={`/linha/${linhaId}/editar`} className="ml-btn ml-btn--secondary no-underline">
           <span className="ml-btn__label">Mudar as paradas</span>
         </Link>
       ) : null}
-      <ApagarLinha linhaId={linhaId} dia={dataExtenso} rotulo="Apagar esta linha" />
+      <ApagarLinha linhaId={linhaId} dia={dataExtenso} rotulo={empresa ? "Tirar do meu celular" : "Apagar esta linha"} daEmpresa={!!empresa} />
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-line-subtle bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto flex max-w-md flex-col gap-1">

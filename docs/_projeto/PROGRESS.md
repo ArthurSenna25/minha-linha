@@ -191,6 +191,18 @@
 - NÃO verificado: celular real, WebKit, WhatsApp de verdade.
 - Próximo: entrega C (senha esquecida, histórico de acessos, segundo código, acesso parado). O painel do despachante já pode usar empresa e papéis.
 
+## Linha enviada pela empresa (24/12) — ADR-012, fase 3 do painel do despachante
+- `/painel/[empresa]` (despachante e responsável): motoristas do dia, colar a lista ou CSV com colunas ajustáveis, inverter, arrastar, passar parada de um motorista para outro, enviar, trazer de volta, acrescentar no fim. Celular, tablet, notebook e PC (container queries em `painel.css`).
+- Início do motorista: "Seguir linha do dia" abaixo de "Montar minha linha". Só aparece para quem é de uma empresa. A linha que ele monta continua igual.
+- Linha enviada: o motorista marca, mas não muda endereço, ordem nem número; "Tirar do meu celular" e a limpeza de 3 dias só escondem. Parada nova entra no fim e ele é avisado na tela.
+- Migração 0007: colunas novas em `linha`, `parada` e `evento`, políticas da empresa e três gatilhos. Aplicar ANTES de publicar o app; para desfazer, voltar o app antes do SQL.
+- A lista colada é lida no próprio navegador (sem IA). O painel não recebe a posição de ninguém. Atualiza ao voltar para a tela e a cada 60 s.
+- Decisões: sem endereço não envia, sem cidade só avisa; quem foi desligado some da lista, e o rascunho dele só pode ser passado inteiro para outra pessoa.
+- Lição (teste): a barra fixa de baixo pode cobrir a alça de arrastar; o teste espera a alça ficar livre.
+- Verificado: Vitest, build, e2e (Chromium 360/390), telas em 5 larguras. Leitura do dia com 30 motoristas e 1.500 paradas: 45 ms em Postgres 16 local.
+- NÃO verificado: aparelho real, WebKit, tempo de salvar em Postgres, lista de verdade da empresa (o formato é suposto; arquivo do Excel precisa ser copiado e colado ou salvo como CSV).
+- Falta (fase 4): fim do dia do despachante (relatório por motorista, realocar pendência, dar baixa) e a limpeza dos dados da empresa depois de 90 dias.
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

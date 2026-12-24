@@ -99,3 +99,14 @@ Data: 24/12/2026 · Status: aceita (aprovada pelo dono) · sobe o nível do proj
 **Ameaças pensadas:** link repassado (uso único + confirmação); link lido no banco (só o hash fica guardado); subir o próprio papel (o banco recusa); empresa ver a outra (política por empresa); ficar sem responsável (gatilho com trava); conta sem convite (conta e aceite entram juntos ou nenhum entra); computador esquecido aberto (12 horas para quem cuida da empresa).
 **Consequências:** o administrador do app não vê motoristas nem linhas das empresas; o vínculo nunca é apagado, só ganha data de fim; a empresa ainda não vê linha nenhuma, isso entra com o painel do despachante, que também decide o que acontece com as linhas abertas de quem foi desligado; o primeiro administrador nasce uma vez, por comando.
 **Gatilho para revisitar:** segunda empresa usando de verdade, ou pedido de papel fora destes três.
+
+# ADR-012 · Linha montada pela empresa e seguida pelo motorista
+Data: 24/12/2026 · Status: aceita (pedida pelo dono)
+**Contexto:** na transportadora, o despachante já sabe a ordem de carregamento e quem leva o quê. Hoje cada motorista digita de novo a lista que recebeu.
+**Alternativas:** 1) Usar a mesma tabela `linha`, com a empresa e a data de envio 2) Tabelas separadas para a linha da empresa 3) O despachante entrar na conta do motorista
+**Critérios:** não mudar nada para quem monta a própria linha, um só modo Em rota, a empresa nunca ver linha pessoal, custo zero.
+**Decisão:** 1. `linha.empresa_id` separa as duas: vazio = pessoal, como sempre foi; preenchido = da empresa. Há uma linha por empresa, dia e motorista. Rascunho só a empresa vê; depois de enviada, o motorista só marca. O banco garante isso com políticas e gatilhos. Trazer de volta só vale antes de ele começar, e parada nova entra sempre no fim, porque o número é a posição no caminhão.
+**Ameaças pensadas:** empresa ver linha pessoal ou de outra empresa (política); despachante marcar entrega no lugar do motorista (gatilho); motorista mudar endereço ou apagar o que a empresa mandou (gatilho; apagar só esconde); duas pessoas salvando por cima uma da outra (versão conferida); toque repetido com sinal ruim (mesmos ids, não duplica); motorista desligado continuar vendo clientes (o acesso cai com o vínculo).
+**Privacidade:** o painel mostra só linhas da empresa, sem posição no mapa. A lista colada não vai para IA. Endereço vai para o serviço de mapas quando o motorista abre a linha, como já acontecia.
+**Consequências:** a linha da empresa fica no banco depois de sair do celular, e falta o prazo de 90 dias; o endereço errado precisa ser corrigido pelo despachante; sem aviso no celular fechado (notificação), o motorista vê a parada nova ao olhar o app.
+**Gatilho para revisitar:** a empresa usar de verdade (formato da lista, aviso por notificação) ou precisar de mais de uma linha por motorista no mesmo dia.

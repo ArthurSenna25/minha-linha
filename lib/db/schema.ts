@@ -10,6 +10,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -154,6 +155,13 @@ export const verificacao = pgTable(
 
 // ---------- Domínio ----------
 
+type ColunaDaLinha = Record<"usuarioId" | "empresaId" | "enviadaEm", AnyPgColumn>;
+/** Linha que a empresa enviou para quem está usando, e só enquanto ele dirige para ela. */
+const minhaEnviada = (t: ColunaDaLinha) =>
+  sql`${t.usuarioId} = ${EU} and ${t.empresaId} is not null and ${t.enviadaEm} is not null and privado.tenho_papel(${t.empresaId}, '{motorista}')`;
+/** Quem está usando cuida das linhas desta empresa. */
+const despacho = (empresaId: AnyPgColumn) => sql`${empresaId} is not null and privado.tenho_papel(${empresaId}, '{despachante,responsavel}')`;
+
 export const linha = pgTable(
   "linha",
   {
@@ -174,18 +182,54 @@ export const linha = pgTable(
     minOtimizada: integer("min_otimizada"),
     criadaEm: timestamp("criada_em", { withTimezone: true }).notNull().defaultNow(),
     encerradaEm: timestamp("encerrada_em", { withTimezone: true }),
+    // Linha da empresa (ADR-012): vazio = linha própria do motorista, como sempre foi.
+    empresaId: uuid("empresa_id").references(() => empresa.id, { onDelete: "restrict" }),
+    criadaPor: text("criada_por").references(() => usuario.id, { onDelete: "set null" }),
+    /** Vazio = rascunho do despachante: o motorista ainda não vê. */
+    enviadaEm: timestamp("enviada_em", { withTimezone: true }),
+    enviadaPor: text("enviada_por").references(() => usuario.id, { onDelete: "set null" }),
+    /** O motorista tirou do celular dele. Para a empresa a linha continua. */
+    escondidaEm: timestamp("escondida_em", { withTimezone: true }),
     atualizadaEm: timestamp("atualizada_em", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
   (t) => [
-    doDono("linha_do_dono", sql`${t.usuarioId} = ${EU}`),
+    doDono("linha_do_dono", sql`${t.usuarioId} = ${EU} and ${t.empresaId} is null`),
+    // Motorista: só a que já foi enviada, e enquanto for da empresa. O que ele pode mudar nela: gatilho linha_da_empresa.
+    pgPolicy("linha_enviada_ver", { for: "select", to: appWeb, using: minhaEnviada(t) }),
+    pgPolicy("linha_enviada_marcar", { for: "update", to: appWeb, using: minhaEnviada(t), withCheck: minhaEnviada(t) }),
+    // Quem despacha: vê tudo que a empresa montou; muda antes de o motorista começar e apaga só antes de enviar.
+    pgPolicy("linha_empresa_ver", { for: "select", to: appWeb, using: despacho(t.empresaId) }),
+    pgPolicy("linha_empresa_criar", {
+      for: "insert",
+      to: appWeb,
+      withCheck: sql`${despacho(t.empresaId)} and ${t.enviadaEm} is null and ${t.criadaPor} = ${EU} and privado.dirige(${t.empresaId}, ${t.usuarioId})`,
+    }),
+    pgPolicy("linha_empresa_mudar", {
+      for: "update",
+      to: appWeb,
+      // Enviada que o motorista ainda não começou pode ser trazida de volta (só isso: gatilho linha_da_empresa).
+      using: sql`(${t.enviadaEm} is null or ${t.status} = 'rascunho') and ${despacho(t.empresaId)}`,
+      withCheck: sql`${despacho(t.empresaId)} and (${t.enviadaEm} is null or (${t.enviadaPor} = ${EU} and privado.dirige(${t.empresaId}, ${t.usuarioId})))`,
+    }),
+    pgPolicy("linha_empresa_apagar", { for: "delete", to: appWeb, using: sql`${t.enviadaEm} is null and ${despacho(t.empresaId)}` }),
     index("linha_usuario_data_idx").on(t.usuarioId, t.data),
+    // Uma linha da empresa por motorista por dia: dois despachantes juntos não criam duas.
+    uniqueIndex("linha_empresa_dia_uq").on(t.empresaId, t.data, t.usuarioId).where(sql`${t.empresaId} is not null`),
+    check(
+      "linha_so_da_empresa",
+      sql`${t.empresaId} is not null or (${t.criadaPor} is null and num_nonnulls(${t.enviadaEm}, ${t.enviadaPor}, ${t.escondidaEm}) = 0)`,
+    ),
+    // A empresa nunca recebe a saída nem a volta do motorista, nem por engano.
+    check("linha_empresa_sem_base", sql`${t.empresaId} is null or num_nonnulls(${t.origemLat}, ${t.origemLng}, ${t.destinoLat}, ${t.destinoLng}) = 0`),
     check("linha_km", sql`coalesce(${t.kmOrdemOriginal}, 0) >= 0 and coalesce(${t.kmOtimizada}, 0) >= 0`),
     check("linha_min", sql`coalesce(${t.minOrdemOriginal}, 0) >= 0 and coalesce(${t.minOtimizada}, 0) >= 0`),
   ],
 ).enableRLS();
+
+const DESPACHO_L = sql`l.empresa_id is not null and privado.tenho_papel(l.empresa_id, '{despachante,responsavel}')`;
 
 export const parada = pgTable(
   "parada",
@@ -206,6 +250,8 @@ export const parada = pgTable(
     lng: doublePrecision(),
     qualidadeGeo: qualidadeGeo("qualidade_geo"),
     observacao: text(),
+    /** Nota, conhecimento ou volumes, como a empresa mandou. */
+    documento: text(),
     ordem: integer(),
     status: statusParada().notNull().default("pendente"),
     motivoNaoDeu: text("motivo_nao_deu"),
@@ -222,7 +268,27 @@ export const parada = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
-    doDono("parada_do_dono", sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.usuario_id = ${EU})`),
+    doDono("parada_do_dono", sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.usuario_id = ${EU} and l.empresa_id is null)`),
+    // Nas subconsultas a política da `linha` também vale: só entra linha que a pessoa já pode ver.
+    pgPolicy("parada_empresa_ver", { for: "select", to: appWeb, using: sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.empresa_id is not null)` }),
+    // Motorista marca e acha no mapa; endereço, cliente e ordem são da empresa (gatilho parada_da_empresa).
+    pgPolicy("parada_enviada_marcar", {
+      for: "update",
+      to: appWeb,
+      using: sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.usuario_id = ${EU} and l.empresa_id is not null and l.enviada_em is not null)`,
+      withCheck: sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.usuario_id = ${EU} and l.empresa_id is not null and l.enviada_em is not null)`,
+    }),
+    // Quem despacha acrescenta (com a linha na rua também, até o dia fechar) e só tira antes de enviar.
+    pgPolicy("parada_empresa_criar", {
+      for: "insert",
+      to: appWeb,
+      withCheck: sql`${t.status} = 'pendente' and ${t.concluidaEm} is null and exists (select 1 from linha l where l.id = ${t.linhaId} and l.status <> 'encerrada' and ${DESPACHO_L} and privado.dirige(l.empresa_id, l.usuario_id))`,
+    }),
+    pgPolicy("parada_empresa_apagar", {
+      for: "delete",
+      to: appWeb,
+      using: sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.enviada_em is null and ${DESPACHO_L})`,
+    }),
     index("parada_linha_ordem_idx").on(t.linhaId, t.ordem),
     check(
       "parada_janela",
@@ -244,10 +310,19 @@ export const evento = pgTable(
     paradaId: uuid("parada_id").references(() => parada.id, { onDelete: "set null" }),
     tipo: text().notNull(),
     payload: jsonb(),
+    /** Quem fez. Quem preenche é o banco (gatilho evento_autor): o app não consegue anotar em nome de outro. */
+    autorId: text("autor_id")
+      .references(() => usuario.id, { onDelete: "set null" }),
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     doDono("evento_do_dono", sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.usuario_id = ${EU})`),
+    pgPolicy("evento_empresa_ver", { for: "select", to: appWeb, using: sql`exists (select 1 from linha l where l.id = ${t.linhaId} and ${DESPACHO_L})` }),
+    pgPolicy("evento_empresa_anotar", {
+      for: "insert",
+      to: appWeb,
+      withCheck: sql`exists (select 1 from linha l where l.id = ${t.linhaId} and ${DESPACHO_L})`,
+    }),
     index("evento_linha_idx").on(t.linhaId, t.criadoEm),
     index("evento_parada_idx").on(t.paradaId),
   ],

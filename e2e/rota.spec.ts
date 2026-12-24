@@ -73,16 +73,16 @@ test("monta a rota na ordem da lista: marca os pontos, vê a previsão, muda a o
   // Arrastar a alça: leva a primeira parada uma posição para baixo e o banco guarda.
   const alca = page.getByRole("button", { name: /^Mover a parada 1/ });
   const card1 = page.locator("ol article").first();
-  // Espera a página assentar (o mapa e a previsão mudam a altura) com a alça dentro da tela.
+  await page.waitForTimeout(500); // acabou de recarregar: deixa a página ligar os toques antes de arrastar
+  // Espera a página assentar (o mapa e a previsão mudam a altura) com a alça livre da barra fixa de baixo.
   await expect(async () => {
     await card1.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const x = (await alca.boundingBox())!;
     await page.waitForTimeout(150);
     const y = (await alca.boundingBox())!;
     expect(y.y).toBe(x.y);
-    expect(y.y + y.height).toBeLessThan(page.viewportSize()!.height - 20);
+    expect(y.y + y.height).toBeLessThan(page.viewportSize()!.height - 200);
   }).toPass();
-  await page.waitForTimeout(500); // acabou de recarregar: deixa a página ligar os toques antes de arrastar
   const [a, c1] = [(await alca.boundingBox())!, (await card1.boundingBox())!];
   const gravouArrasto = page.waitForResponse((r) => r.request().method() === "POST" && /\/linha\//.test(r.url()));
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
