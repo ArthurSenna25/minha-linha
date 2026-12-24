@@ -24,6 +24,9 @@ export default function AjustesPage() {
       <Suspense fallback={<p className="text-apoio text-ink-muted" role="status">Carregando…</p>}>
         <Ajustes />
       </Suspense>
+      <Link href="/ajustes/conta" className="inline-flex min-h-12 items-center self-start text-corpo font-semibold underline underline-offset-4">
+        Senha e aparelhos
+      </Link>
     </main>
   );
 }

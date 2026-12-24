@@ -71,3 +71,12 @@ Data: 24/12/2026 · Status: aceita (decisão do dono) · substitui a parte de or
 **Decisão:** 1. A linha fica na ordem do print, das fotos, do áudio ou do texto. O app só acha os endereços, desenha o caminho, estima horários e conduz parada a parada nessa ordem. O `otimizar()` (vizinho mais próximo + 2-opt) e os botões que o chamavam foram removidos. O motorista continua podendo arrastar, pular, "Ir agora" e "Deixar para o fim".
 **Consequências:** horário combinado e prioridade não mudam a ordem, só aparecem como etiqueta e aviso de atraso; a ordem das fotos passa a importar (a tela numera e deixa trocar); o tempo pela estrada é pedido sozinho ao abrir a linha (1 crédito a cada 10 pontos, na trava do dia); as colunas `linha.km_*` e `linha.min_*` ficam sem uso (sem migração).
 **Gatilho para revisitar:** o motorista pedir sugestão de ordem para uma parte da linha que não depende do carregamento (ex.: só coletas).
+
+# ADR-009 · Sessão no banco com prazo fixo, senha longa e registro de segurança mínimo
+Data: 24/12/2026 · Status: aceita (autorizada pelo dono)
+**Contexto:** o app já tem conta real; faltava o próprio motorista trocar a senha, derrubar aparelhos e o dono bloquear uma conta.
+**Alternativas:** 1) Manter Better Auth com sessão no banco e completar o que falta 2) Token sem banco (JWT) 3) Trocar para outro serviço de login
+**Critérios:** poder derrubar na hora, custo zero, pouca mudança, uso fácil no caminhão.
+**Decisão:** 1. Sessão conferida no banco a cada página: no máximo 90 dias, ou 30 sem uso. Senha de 12 letras ou mais, sem exigir símbolo, recusada se já vazou. Registro de segurança com tipo, conta, IP em HMAC e data, guardado por 6 meses.
+**Consequências:** o motorista digita a senha de novo pelo menos a cada 90 dias; a checagem de vazamento depende de serviço externo gratuito e, se ele cair, a troca segue com aviso no log; senhas antigas continuam valendo até serem trocadas.
+**Gatilho para revisitar:** mais de uma empresa ou papel no app, pedido de login por SMS/passkey, ou motorista perdendo o acesso com frequência.

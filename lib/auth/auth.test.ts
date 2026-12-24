@@ -5,7 +5,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/lib/db/schema";
-import { criarAuth, type Auth } from "./config";
+import { CODIGO_BLOQUEADA, criarAuth, type Auth } from "./config";
 import { criarConta } from "./conta";
 import { tentarEntrar } from "./entrar";
 import { limitadorBanco } from "./limite";
@@ -34,6 +34,7 @@ const deps = () => ({
     await auth.api.signInUsername({ body: { username: usuario, password: senha } });
   },
   ehErroDeCredencial: (e: unknown) => e instanceof APIError,
+  ehContaBloqueada: (e: unknown) => e instanceof APIError && e.body?.code === CODIGO_BLOQUEADA,
 });
 
 describe("login com Better Auth (PGlite)", () => {

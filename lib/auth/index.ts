@@ -1,9 +1,13 @@
 import "server-only";
-import { headers } from "next/headers";
+import { and, eq, lt } from "drizzle-orm";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
+import { sessao as tabelaSessao } from "@/lib/db/schema";
 import { criarAuth, type Auth } from "./config";
 import { escolherLimitador, type Limitador } from "./limite";
+import { SESSAO_ANOTA_MS } from "./regras";
+import { sessaoVale } from "./sessao";
 
 let auth: Auth | undefined;
 let limitador: Limitador | undefined;
@@ -27,7 +31,21 @@ export function getLimitador(): Limitador {
 export async function getSessao() {
   // headers() antes do getAuth(): no prerender do build a página para aqui, sem precisar de segredo nem banco.
   const h = await headers();
-  return getAuth().api.getSession({ headers: h });
+  // cookies() e não o cabeçalho cru: depois de trocar a senha, a tela é refeita na mesma
+  // resposta, e só aqui já aparece o cookie novo (com o antigo, a pessoa cairia fora).
+  const comCookies = new Headers(h);
+  comCookies.set("cookie", (await cookies()).toString());
+  const s = await getAuth().api.getSession({ headers: comCookies });
+  if (!s) return null;
+  const agora = Date.now();
+  if (!sessaoVale(s, agora)) return null;
+  // Anota o uso no máximo uma vez por dia: é daí que sai o "30 dias sem usar".
+  if (agora - s.session.updatedAt.getTime() > SESSAO_ANOTA_MS)
+    await getDb()
+      .update(tabelaSessao)
+      .set({ updatedAt: new Date(agora) })
+      .where(and(eq(tabelaSessao.id, s.session.id), lt(tabelaSessao.updatedAt, new Date(agora - SESSAO_ANOTA_MS))));
+  return s;
 }
 
 /** Para páginas protegidas: sem sessão válida no banco, vai para /entrar. */

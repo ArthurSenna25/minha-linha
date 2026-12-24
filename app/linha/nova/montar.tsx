@@ -3,12 +3,11 @@
 import { useState, useSyncExternalStore } from "react";
 import { Button, Icon, TextField } from "@/components/ui";
 import { paradaVazia, type Parada } from "@/lib/ia/esquema";
+import { chaveRascunhoNova } from "@/lib/limpar-celular";
 import { Conferencia } from "../conferencia";
 import { Gravador } from "./gravador";
 import { LerFotos, MAX_FOTOS } from "./fotos";
 import { lerLista } from "./ler-lista";
-
-export const CHAVE_NOVA = "ml:rascunho:nova";
 
 type Modo = "escolher" | "colar" | "gravar" | "foto";
 type Etapa = { k: Modo } | { k: "lendo"; de: Modo } | { k: "conferir"; paradas: Parada[] };
@@ -25,12 +24,13 @@ function Alerta({ texto }: { texto: string }) {
 }
 
 /** Nova linha: falar, fotografar ou colar a lista → IA lê → motorista confere. */
-export function MontarLinha() {
+export function MontarLinha({ usuarioId }: { usuarioId: string }) {
+  const chave = chaveRascunhoNova(usuarioId);
   const [etapa, setEtapa] = useState<Etapa>({ k: "escolher" });
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState("");
 
-  const local = useSyncExternalStore(nada, () => localStorage.getItem(CHAVE_NOVA), () => null);
+  const local = useSyncExternalStore(nada, () => localStorage.getItem(chave), () => null);
   let rascunho: Parada[] | null = null;
   try {
     rascunho = local ? (JSON.parse(local) as Parada[]) : null;
@@ -39,7 +39,7 @@ export function MontarLinha() {
   }
 
   function conferir(paradas: Parada[]) {
-    localStorage.setItem(CHAVE_NOVA, JSON.stringify(paradas));
+    localStorage.setItem(chave, JSON.stringify(paradas));
     setEtapa({ k: "conferir", paradas });
   }
 
@@ -60,7 +60,7 @@ export function MontarLinha() {
     }
   }
 
-  if (etapa.k === "conferir") return <Conferencia inicial={etapa.paradas} chaveLocal={CHAVE_NOVA} />;
+  if (etapa.k === "conferir") return <Conferencia inicial={etapa.paradas} chaveLocal={chave} />;
 
   if (etapa.k === "lendo")
     return (
@@ -108,7 +108,7 @@ export function MontarLinha() {
                 variant="text"
                 className="self-start"
                 onClick={() => {
-                  localStorage.removeItem(CHAVE_NOVA);
+                  localStorage.removeItem(chave);
                   ir("escolher");
                 }}
               >
