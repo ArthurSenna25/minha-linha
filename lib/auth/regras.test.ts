@@ -10,9 +10,9 @@ describe("regras de login", () => {
     expect(entrarSchema.safeParse({ usuario: "ab", senha: "x" }).success).toBe(false);
   });
 
-  it("senha da conta nova tem de 8 a 128 caracteres", () => {
-    expect(novaContaSchema.safeParse({ usuario: "ana", nome: "Ana", senha: "1234567" }).success).toBe(false);
-    expect(novaContaSchema.safeParse({ usuario: "ana", nome: "Ana", senha: "12345678" }).success).toBe(true);
+  it("senha da conta nova tem de 12 a 128 caracteres", () => {
+    expect(novaContaSchema.safeParse({ usuario: "ana", nome: "Ana", senha: "12345678901" }).success).toBe(false);
+    expect(novaContaSchema.safeParse({ usuario: "ana", nome: "Ana", senha: "123456789012" }).success).toBe(true);
     expect(novaContaSchema.safeParse({ usuario: "ana", nome: "Ana", senha: "x".repeat(129) }).success).toBe(false);
   });
 
@@ -39,6 +39,7 @@ describe("regras de login", () => {
         limitador: { consumir: async () => (chamadas++, { ok: true, esperarSeg: 0 }) },
         autenticar: async () => void chamadas++,
         ehErroDeCredencial: () => true,
+        ehContaBloqueada: () => false,
       },
     );
     expect(r).toMatchObject({ ok: false, motivo: "dado" });
@@ -54,6 +55,7 @@ describe("regras de login", () => {
           throw new Error("conexão recusada");
         },
         ehErroDeCredencial: () => false,
+        ehContaBloqueada: () => false,
       },
     );
     expect(r).toMatchObject({ ok: false, motivo: "falha", erro: MENSAGENS.falhaGeral });

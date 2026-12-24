@@ -3,7 +3,7 @@ import { entrarSchema, LIMITE_LOGIN, MENSAGENS } from "./regras";
 
 export type ResultadoEntrar =
   | { ok: true }
-  | { ok: false; erro: string; motivo: "dado" | "limite" | "senha" }
+  | { ok: false; erro: string; motivo: "dado" | "limite" | "senha" | "bloqueada" }
   /** detalhe: nome/código do erro para o log do servidor (nunca vai para a tela). */
   | { ok: false; erro: string; motivo: "falha"; detalhe: string };
 
@@ -13,6 +13,8 @@ export interface DepsEntrar {
   autenticar: (usuario: string, senha: string) => Promise<void>;
   /** Diferencia "senha errada" de "o banco caiu". */
   ehErroDeCredencial: (e: unknown) => boolean;
+  /** A senha conferiu, mas a conta está bloqueada. */
+  ehContaBloqueada: (e: unknown) => boolean;
 }
 
 /**
@@ -41,6 +43,7 @@ export async function tentarEntrar(
     await deps.autenticar(usuario, senha);
     return { ok: true };
   } catch (e) {
+    if (deps.ehContaBloqueada(e)) return { ok: false, erro: MENSAGENS.bloqueada, motivo: "bloqueada" };
     if (deps.ehErroDeCredencial(e)) return { ok: false, erro: MENSAGENS.naoConfere, motivo: "senha" };
     return { ok: false, erro: MENSAGENS.falhaGeral, motivo: "falha", detalhe: resumirErro(e) };
   }

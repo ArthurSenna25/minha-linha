@@ -164,6 +164,16 @@
 - Limite conhecido: quem parar de abrir o app fica com as linhas no banco; a limpeza por agendamento entra com a base de empresa e papéis.
 - NÃO verificado: celular real, WebKit (só Chromium nesta rodada), WhatsApp abrindo com lista muito longa.
 
+## Conta e segurança, fase 1 (Senna, 24/12) — ADR-009
+- Tela `/ajustes/conta` ("Senha e aparelhos"): trocar a senha (derruba os outros aparelhos), ver em quantos aparelhos a conta está aberta e sair de todos.
+- Senha nova: 12 a 128 letras, conferida contra vazamentos conhecidos (Have I Been Pwned: só 5 letras do hash saem do servidor; se o serviço cair, segue sem travar e deixa log).
+- Sessão: 90 dias no máximo, 30 dias parada. Conta bloqueada não entra e perde as sessões na hora.
+- Terminal: `pnpm conta:senha -- --usuario x`, `pnpm conta:bloquear -- --usuario x`, `pnpm conta:desbloquear -- --usuario x`.
+- `evento_seguranca` (migração 0004): entrou, errou, trocou a senha, bloqueio. IP só como HMAC, sem nome nem senha; faxina apaga o que passou de 6 meses.
+- "Sair" apaga o que ficou guardado no celular; o rascunho da linha nova é separado por usuário.
+- Next 16.5.1 → 16.5.3 (correções de segurança).
+- Não verificado: iPhone real e WebKit nestas telas; consulta real de vazamento (rede bloqueada no ambiente de teste).
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

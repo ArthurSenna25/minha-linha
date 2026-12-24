@@ -33,6 +33,19 @@ export const statusLinha = pgEnum("status_linha", ["rascunho", "montada", "em_ro
 export const tipoParada = pgEnum("tipo_parada", ["entrega", "coleta"]);
 export const statusParada = pgEnum("status_parada", ["pendente", "feita", "nao_deu", "pulada"]);
 export const qualidadeGeo = pgEnum("qualidade_geo", ["exata", "aproximada", "confirmada_manual"]);
+export const tipoEventoSeguranca = pgEnum("tipo_evento_seguranca", [
+  "entrou",
+  "entrada_recusada",
+  "entrada_limitada",
+  "entrada_bloqueada",
+  "saiu",
+  "saiu_de_todos",
+  "senha_trocada",
+  "senha_recusada",
+  "senha_redefinida",
+  "conta_bloqueada",
+  "conta_desbloqueada",
+]);
 
 // ---------- Better Auth ----------
 
@@ -50,6 +63,8 @@ export const usuario = pgTable(
     baseLat: doublePrecision("base_lat"),
     baseLng: doublePrecision("base_lng"),
     baseEndereco: text("base_endereco"),
+    /** Preenchido = conta bloqueada: não entra e as sessões abertas deixam de valer. */
+    bloqueadoEm: timestamp("bloqueado_em", { withTimezone: true }),
     createdAt: agora("criado_em").$defaultFn(() => new Date()),
     updatedAt: agora("atualizado_em").$defaultFn(() => new Date()).$onUpdate(() => new Date()),
   },
@@ -240,6 +255,26 @@ export const limiteTentativa = pgTable(
     janelaInicio: timestamp("janela_inicio", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [check("limite_tentativa_positivo", sql`${t.tentativas} >= 0`)],
+).enableRLS();
+
+/**
+ * Registro de segurança (quem entrou, quem trocou a senha...). O app só insere;
+ * a faxina apaga depois de 6 meses. Nunca guarda senha, código de sessão, o
+ * usuário digitado nem o IP em claro (só um HMAC, para reconhecer repetição).
+ */
+export const eventoSeguranca = pgTable(
+  "evento_seguranca",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tipo: tipoEventoSeguranca().notNull(),
+    usuarioId: text("usuario_id").references(() => usuario.id, { onDelete: "set null" }),
+    ipHmac: text("ip_hmac"),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("evento_seguranca_usuario_idx").on(t.usuarioId, t.criadoEm),
+    index("evento_seguranca_criado_idx").on(t.criadoEm),
+  ],
 ).enableRLS();
 
 // ---------- Cota e cache dos mapas (custo zero garantido) ----------

@@ -1,10 +1,14 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { username } from "better-auth/plugins/username";
+import { eq } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
 import { conta, sessao, usuario, verificacao } from "@/lib/db/schema";
-import { normalizarUsuario, SENHA_MAX, SENHA_MIN, USUARIO_MAX, USUARIO_MIN } from "./regras";
+import { MENSAGENS, normalizarUsuario, SENHA_MAX, SENHA_MIN, SESSAO_MAX_SEG, USUARIO_MAX, USUARIO_MIN } from "./regras";
+
+export const CODIGO_BLOQUEADA = "CONTA_BLOQUEADA";
 
 export interface OpcoesAuth {
   secret: string;
@@ -36,12 +40,15 @@ export function criarAuth(db: BancoPg, { secret, baseURL }: OpcoesAuth) {
         baseLat: { type: "number", required: false, input: false },
         baseLng: { type: "number", required: false, input: false },
         baseEndereco: { type: "string", required: false, input: false },
+        bloqueadoEm: { type: "date", required: false, input: false },
       },
     },
     session: {
       modelName: "sessao",
-      expiresIn: 60 * 60 * 24 * 30, // 30 dias: o motorista não fica digitando senha
-      updateAge: 60 * 60 * 24,
+      // Prazo total, sem renovar. O limite de 30 dias sem uso é nosso (sessaoVale):
+      // a renovação da lib não consegue regravar o cookie quando roda numa página.
+      expiresIn: SESSAO_MAX_SEG,
+      disableSessionRefresh: true,
     },
     account: { modelName: "conta" },
     verification: { modelName: "verificacao" },
@@ -50,6 +57,17 @@ export function criarAuth(db: BancoPg, { secret, baseURL }: OpcoesAuth) {
       disableSignUp: true, // contas só pelo admin (scripts/criar-conta.ts)
       minPasswordLength: SENHA_MIN,
       maxPasswordLength: SENHA_MAX,
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Roda depois de a senha conferir: conta bloqueada não ganha sessão.
+          before: async (s) => {
+            const [u] = await db.select({ em: usuario.bloqueadoEm }).from(usuario).where(eq(usuario.id, s.userId));
+            if (u?.em) throw new APIError("FORBIDDEN", { message: MENSAGENS.bloqueada, code: CODIGO_BLOQUEADA });
+          },
+        },
+      },
     },
     advanced: {
       useSecureCookies: baseURL.startsWith("https://"),
