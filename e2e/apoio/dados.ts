@@ -21,12 +21,18 @@ export const usuarioAdmin = (projeto: string) => `painel.${sufixo(projeto)}`;
 export const usuarioConvidado = (projeto: string) => `convidado.${sufixo(projeto)}`;
 export const usuarioResponsavel = (projeto: string) => `chefe.${sufixo(projeto)}`;
 
+/** Linha enviada: uma empresa por projeto, com despachante e dois motoristas. */
+export const usuarioDespachante = (projeto: string) => `despacho.${sufixo(projeto)}`;
+export const usuarioDoDia = (projeto: string) => `dodia.${sufixo(projeto)}`;
+export const usuarioColega = (projeto: string) => `colega.${sufixo(projeto)}`;
+
 export const E2E = {
   portaApp: 3100,
   portaBanco: 5544,
   baseURL: "http://localhost:3100",
   secret: "segredo-so-de-teste-e2e-0123456789abcdef",
   nomeMotorista: "Motorista Exemplo",
+  empresa: "Expresso Exemplo",
   senha: "senha-exemplo-123",
   senhaNova: "girassol canoa tijolo 82",
 } as const;

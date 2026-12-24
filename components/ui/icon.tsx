@@ -17,6 +17,11 @@ const ICONES = {
   mover: "M12 3v18 M8 7l4-4 4 4 M8 17l4 4 4-4",
   /** Seis pontinhos: "segure aqui e arraste" (o sinal de arrastar que todo app usa). */
   pegar: "M9 5.5h.01 M15 5.5h.01 M9 12h.01 M15 12h.01 M9 18.5h.01 M15 18.5h.01",
+  busca: "M11 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12z M16 16l4 4",
+  inverter: "M8 4v16 M4 16l4 4 4-4 M16 20V4 M12 8l4-4 4 4",
+  subir: "M12 19V5 M6 11l6-6 6 6",
+  descer: "M12 5v14 M6 13l6 6 6-6",
+  voltar: "M19 12H5 M11 6l-6 6 6 6",
   depois: "M12 7v5l3 2 M20.5 12a8.5 8.5 0 1 1-2.5-6 M18 2.5v3.5h-3.5",
 } as const;
 

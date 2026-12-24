@@ -42,10 +42,19 @@ export function guardarFoco(linhaId: string, paradaId: string | null) {
   window.dispatchEvent(new Event(EVENTO));
 }
 
+const chaveVistas = (linhaId: string) => `ml:vistas:${linhaId}`;
+/** Quantas paradas a linha tinha quando o motorista olhou; null na primeira vez. */
+export const lerVistas = (linhaId: string): number | null => Number(localStorage.getItem(chaveVistas(linhaId))) || null;
+export function guardarVistas(linhaId: string, total: number) {
+  localStorage.setItem(chaveVistas(linhaId), String(total));
+  window.dispatchEvent(new Event(EVENTO));
+}
+
 /** Linha apagada: não sobra nada dela no aparelho. */
 export function esquecerLinha(linhaId: string) {
   localStorage.removeItem(chave(linhaId));
   localStorage.removeItem(chaveFoco(linhaId));
+  localStorage.removeItem(chaveVistas(linhaId));
 }
 
 export function assinarMarcas(aviso: () => void): () => void {

@@ -10,7 +10,7 @@ import { contarDia, frasesDoDia, resumirDia, textoDoResumo } from "@/lib/rota/di
 import { reabrirDiaAcao } from "./acoes";
 
 /** Dia fechado: o que ficou vem primeiro (com o motivo); as feitas ficam recolhidas. */
-export function DiaFinalizado({ linhaId, paradas, dataExtenso, guardada }: { linhaId: string; paradas: ParadaRota[]; dataExtenso: string; guardada: string | null }) {
+export function DiaFinalizado({ linhaId, paradas, dataExtenso, guardada, daEmpresa }: { linhaId: string; paradas: ParadaRota[]; dataExtenso: string; guardada: string | null; daEmpresa: boolean }) {
   const router = useRouter();
   const [reabrindo, setReabrindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -90,7 +90,7 @@ export function DiaFinalizado({ linhaId, paradas, dataExtenso, guardada }: { lin
         Reabrir o dia
       </Button>
       {guardada ? <p className="text-apoio text-ink-muted">Fica guardada até {guardada}. Depois some sozinha.</p> : null}
-      <ApagarLinha linhaId={linhaId} dia={dataExtenso} rotulo="Apagar esta linha" />
+      <ApagarLinha linhaId={linhaId} dia={dataExtenso} rotulo={daEmpresa ? "Tirar do meu celular" : "Apagar esta linha"} daEmpresa={daEmpresa} />
     </div>
   );
 }

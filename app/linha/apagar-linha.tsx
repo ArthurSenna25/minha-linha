@@ -6,8 +6,8 @@ import { BottomSheet, Button } from "@/components/ui";
 import { esquecerLinha } from "@/lib/rota/fila-local";
 import { apagarLinhaAcao } from "./[id]/acoes";
 
-/** "Apagar": some de verdade (do app e do banco), por isso confirma antes. */
-export function ApagarLinha({ linhaId, dia, rotulo = "Apagar" }: { linhaId: string; /** "terça-feira, 15 de dezembro" */ dia: string; rotulo?: string }) {
+/** "Apagar" confirma antes: a linha própria some do app e do banco; a da empresa só sai da tela dele. */
+export function ApagarLinha({ linhaId, dia, rotulo = "Apagar", daEmpresa = false }: { linhaId: string; /** "terça-feira, 15 de dezembro" */ dia: string; rotulo?: string; daEmpresa?: boolean }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [apagando, setApagando] = useState(false);
@@ -31,10 +31,11 @@ export function ApagarLinha({ linhaId, dia, rotulo = "Apagar" }: { linhaId: stri
         {rotulo}
         <span className="sr-only"> {`(${dia})`}</span>
       </Button>
-      <BottomSheet open={aberto} title="Apagar a linha?" onClose={() => !apagando && setAberto(false)}>
+      <BottomSheet open={aberto} title={daEmpresa ? "Tirar do celular?" : "Apagar a linha?"} onClose={() => !apagando && setAberto(false)}>
         <div className="flex flex-col gap-4">
           <p className="text-corpo">
-            A linha de <strong>{dia}</strong> some com todas as paradas e marcações. Não dá para desfazer.
+            A linha de <strong>{dia}</strong>{" "}
+            {daEmpresa ? "sai do seu celular. A empresa continua com ela e com o que você marcou." : "some com todas as paradas e marcações. Não dá para desfazer."}
           </p>
           {erro ? (
             <p role="alert" className="ml-tag ml-tag--duvidosa">
@@ -42,7 +43,7 @@ export function ApagarLinha({ linhaId, dia, rotulo = "Apagar" }: { linhaId: stri
             </p>
           ) : null}
           <Button variant="danger" loading={apagando} loadingLabel="Apagando…" onClick={() => void apagar()}>
-            Apagar a linha
+            {daEmpresa ? "Tirar do celular" : "Apagar a linha"}
           </Button>
           <Button variant="text" disabled={apagando} onClick={() => setAberto(false)}>
             Voltar

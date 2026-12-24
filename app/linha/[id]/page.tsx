@@ -6,7 +6,7 @@ import { Icon } from "@/components/ui";
 import { exigirSessao } from "@/lib/auth";
 import { comoUsuario } from "@/lib/db/como-usuario";
 import { lerAjustes } from "@/lib/geo/geocodificar";
-import { dataDaLinha, dataPorExtenso, guardadaAte, lerPontos } from "@/lib/linha/linha";
+import { dadosDaLinha, dataPorExtenso, guardadaAte, lerPontos } from "@/lib/linha/linha";
 import { statusDaLinha } from "@/lib/rota/andamento";
 import { DiaFinalizado } from "./dia-finalizado";
 import { RotaDoDia } from "./rota-do-dia";
@@ -25,14 +25,15 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
     const paradas = await lerPontos(db, user.id, id);
     if (!paradas) return null;
     const ajustes = await lerAjustes(db, user.id);
-    return { paradas, ajustes, status: (await statusDaLinha(db, user.id, id)) ?? ("rascunho" as const), data: await dataDaLinha(db, user.id, id) };
+    const dados = await dadosDaLinha(db, user.id, id);
+    return { paradas, ajustes, status: (await statusDaLinha(db, user.id, id)) ?? ("rascunho" as const), data: dados?.data, empresa: dados?.empresa ?? null };
   });
   if (!l) notFound();
-  const { paradas, ajustes, status, data } = l;
+  const { paradas, ajustes, status, data, empresa } = l;
   const dataExtenso = data ? dataPorExtenso(data) : "";
   if (status === "encerrada") {
     const ate = data ? guardadaAte(data) : null;
-    return <DiaFinalizado linhaId={id} paradas={paradas} dataExtenso={dataExtenso} guardada={ate ? dataPorExtenso(ate) : null} />;
+    return <DiaFinalizado linhaId={id} paradas={paradas} dataExtenso={dataExtenso} guardada={ate ? dataPorExtenso(ate) : null} daEmpresa={!!empresa} />;
   }
   return (
     <>
@@ -42,7 +43,7 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
           Linha salva. Pode mudar o que quiser e salvar de novo.
         </p>
       ) : null}
-      <RotaDoDia linhaId={id} paradas={paradas} base={ajustes.base} status={status} dataExtenso={dataExtenso} />
+      <RotaDoDia linhaId={id} paradas={paradas} base={ajustes.base} status={status} dataExtenso={dataExtenso} empresa={empresa} />
     </>
   );
 }

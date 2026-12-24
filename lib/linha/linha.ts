@@ -2,13 +2,24 @@
  * Linha do dia e suas paradas. Toda função recebe o usuário e confere o dono:
  * linha de outro motorista simplesmente "não existe".
  */
-import { and, asc, count, desc, eq, gte, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
-import { linha, parada } from "@/lib/db/schema";
+import { empresa, linha, parada } from "@/lib/db/schema";
 import { consultaNormalizada } from "@/lib/geo/normalizar";
 import type { Parada } from "@/lib/ia/esquema";
 
+export { dataPorExtenso } from "./data";
+
 const HOJE_BRASILIA = sql`(now() at time zone 'America/Sao_Paulo')::date`;
+
+/**
+ * Linhas que este motorista tem no celular: as que ele montou e as que a empresa enviou para ele
+ * (rascunho do despachante e linha que ele já tirou da tela não entram).
+ */
+export const noCelularDe = (usuarioId: string) =>
+  and(eq(linha.usuarioId, usuarioId), or(isNull(linha.empresaId), and(isNotNull(linha.enviadaEm), isNull(linha.escondidaEm))));
+/** Linha que ele mesmo montou: a única em que mexe em endereço, ordem e quantidade de paradas. */
+export const propriaDe = (usuarioId: string) => and(eq(linha.usuarioId, usuarioId), isNull(linha.empresaId));
 
 export interface LinhaComParadas {
   id: string;
@@ -50,7 +61,7 @@ export async function salvarLinha(
       const [dono] = await tx
         .select({ id: linha.id })
         .from(linha)
-        .where(and(eq(linha.id, id), eq(linha.usuarioId, usuarioId), eq(linha.status, "rascunho")))
+        .where(and(eq(linha.id, id), propriaDe(usuarioId), eq(linha.status, "rascunho")))
         .for("update");
       if (!dono) return null;
       // Quem já tem ponto no mapa não perde ao editar a lista: o endereço igual leva o ponto junto.
@@ -74,11 +85,12 @@ export async function salvarLinha(
   });
 }
 
+/** A lista para o motorista mudar as paradas. Linha da empresa não abre aqui. */
 export async function lerLinha(db: BancoPg, usuarioId: string, linhaId: string): Promise<LinhaComParadas | null> {
   const [l] = await db
     .select({ id: linha.id, data: linha.data })
     .from(linha)
-    .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)));
+    .where(and(eq(linha.id, linhaId), propriaDe(usuarioId)));
   if (!l) return null;
   const linhas = await db.select().from(parada).where(eq(parada.linhaId, l.id)).orderBy(asc(parada.ordem));
   return {
@@ -98,7 +110,7 @@ export async function lerLinha(db: BancoPg, usuarioId: string, linhaId: string):
   };
 }
 
-/** A linha mais recente de hoje (Brasília), com o total de paradas. */
+/** A linha mais recente que ele montou hoje (Brasília), com o total de paradas. A da empresa vem em `linhaDoDia`. */
 export async function linhaDeHoje(
   db: BancoPg,
   usuarioId: string,
@@ -106,12 +118,47 @@ export async function linhaDeHoje(
   const [l] = await db
     .select({ id: linha.id, status: linha.status })
     .from(linha)
-    .where(and(eq(linha.usuarioId, usuarioId), eq(linha.data, HOJE_BRASILIA)))
+    .where(and(propriaDe(usuarioId), eq(linha.data, HOJE_BRASILIA)))
     .orderBy(desc(linha.criadaEm))
     .limit(1);
   if (!l) return null;
   const [c] = await db.select({ total: count() }).from(parada).where(eq(parada.linhaId, l.id));
   return { id: l.id, total: Number(c.total), status: l.status };
+}
+
+export interface LinhaDoDia {
+  id: string;
+  data: string;
+  /** false = a empresa já mandou a de um dia que vem. */
+  hoje: boolean;
+  empresa: string;
+  status: "rascunho" | "montada" | "em_rota" | "encerrada";
+  total: number;
+  marcadas: number;
+  /** "06:40" (Brasília). */
+  enviadaAs: string;
+}
+
+/** As linhas que a empresa enviou para hoje em diante ("Seguir linha do dia"). Uma por empresa por dia. */
+export async function linhasDoDia(db: BancoPg, usuarioId: string): Promise<LinhaDoDia[]> {
+  const rows = await db
+    .select({
+      id: linha.id,
+      data: linha.data,
+      hoje: sql<boolean>`${linha.data} = ${HOJE_BRASILIA}`,
+      empresa: empresa.nome,
+      status: linha.status,
+      total: count(parada.id),
+      marcadas: sql<number>`count(*) filter (where ${parada.status} in ('feita', 'nao_deu'))`,
+      enviadaAs: sql<string>`to_char(${linha.enviadaEm} at time zone 'America/Sao_Paulo', 'HH24:MI')`,
+    })
+    .from(linha)
+    .innerJoin(empresa, eq(empresa.id, linha.empresaId))
+    .leftJoin(parada, eq(parada.linhaId, linha.id))
+    .where(and(noCelularDe(usuarioId), isNotNull(linha.empresaId), sql`${linha.data} >= ${HOJE_BRASILIA}`))
+    .groupBy(linha.id, empresa.id)
+    .orderBy(linha.data, empresa.nome);
+  return rows.map((r) => ({ ...r, total: Number(r.total), marcadas: Number(r.marcadas) }));
 }
 
 export interface ParadaRota {
@@ -129,6 +176,8 @@ export interface ParadaRota {
   janelaAte: string;
   prioridade: boolean;
   observacao: string;
+  /** Nota ou conhecimento, quando a linha veio da empresa. */
+  documento: string;
   status: "pendente" | "feita" | "nao_deu" | "pulada";
   motivoNaoDeu?: string;
 }
@@ -138,7 +187,7 @@ export async function lerPontos(db: BancoPg, usuarioId: string, linhaId: string)
   const [l] = await db
     .select({ id: linha.id })
     .from(linha)
-    .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)));
+    .where(and(eq(linha.id, linhaId), noCelularDe(usuarioId)));
   if (!l) return null;
   const rows = await db.select().from(parada).where(eq(parada.linhaId, l.id)).orderBy(asc(parada.ordem));
   return rows.map((p) => ({
@@ -156,13 +205,14 @@ export async function lerPontos(db: BancoPg, usuarioId: string, linhaId: string)
     janelaAte: hhmm(p.janelaFim),
     prioridade: p.prioridade,
     observacao: p.observacao ?? "",
+    documento: p.documento ?? "",
     status: p.status,
     motivoNaoDeu: p.motivoNaoDeu ?? undefined,
   }));
 }
 
 /**
- * Muda uma parada da linha (só do dono). Se o endereço ou a cidade mudaram, o ponto
+ * Muda uma parada da linha que ele montou (a da empresa fica como veio). Se o endereço ou a cidade mudaram, o ponto
  * do mapa deixa de valer: some e a tela acha de novo.
  */
 export async function editarParada(db: BancoPg, usuarioId: string, paradaId: string, p: Parada): Promise<boolean> {
@@ -171,7 +221,7 @@ export async function editarParada(db: BancoPg, usuarioId: string, paradaId: str
       .select({ p: parada })
       .from(parada)
       .innerJoin(linha, eq(linha.id, parada.linhaId))
-      .where(and(eq(parada.id, paradaId), eq(linha.usuarioId, usuarioId)))
+      .where(and(eq(parada.id, paradaId), propriaDe(usuarioId)))
       .for("update", { of: parada });
     if (!atual) return false;
     const mudouEndereco =
@@ -199,6 +249,8 @@ export interface DiaFechado {
   id: string;
   /** AAAA-MM-DD (Brasília). */
   data: string;
+  /** Veio da empresa: "apagar" só tira do celular. */
+  daEmpresa: boolean;
   total: number;
   feitas: number;
   naoFeitas: number;
@@ -207,9 +259,9 @@ export interface DiaFechado {
 /** Dias que o motorista fechou (do mais novo para o mais antigo), para a consulta de histórico. */
 export async function diasFechados(db: BancoPg, usuarioId: string, limite = 14): Promise<DiaFechado[]> {
   const linhas = await db
-    .select({ id: linha.id, data: linha.data })
+    .select({ id: linha.id, data: linha.data, daEmpresa: sql<boolean>`${linha.empresaId} is not null` })
     .from(linha)
-    .where(and(eq(linha.usuarioId, usuarioId), eq(linha.status, "encerrada")))
+    .where(and(noCelularDe(usuarioId), eq(linha.status, "encerrada")))
     .orderBy(desc(linha.data), desc(linha.criadaEm))
     .limit(Math.min(Math.max(limite, 1), 60));
   if (!linhas.length) return [];
@@ -221,7 +273,7 @@ export async function diasFechados(db: BancoPg, usuarioId: string, limite = 14):
   return linhas.map((l) => {
     const meus = cont.filter((c) => c.linhaId === l.id);
     const n = (st: string) => Number(meus.find((c) => c.status === st)?.n ?? 0);
-    return { id: l.id, data: l.data, total: meus.reduce((a, c) => a + Number(c.n), 0), feitas: n("feita"), naoFeitas: n("nao_deu") };
+    return { ...l, total: meus.reduce((a, c) => a + Number(c.n), 0), feitas: n("feita"), naoFeitas: n("nao_deu") };
   });
 }
 
@@ -237,40 +289,43 @@ export function guardadaAte(data: string): string | null {
   return new Date(Date.UTC(a, m - 1, d + DIAS_GUARDADA)).toISOString().slice(0, 10);
 }
 
-/** Apaga de verdade as linhas vencidas deste motorista, fechadas ou esquecidas (paradas e eventos vão junto). Devolve quantas. */
-export async function limparLinhasVencidas(db: BancoPg, usuarioId: string): Promise<number> {
-  const r = await db
-    .delete(linha)
-    .where(and(eq(linha.usuarioId, usuarioId), gte(linha.data, LIMPEZA_DESDE), sql`${linha.data} < ${HOJE_BRASILIA} - ${DIAS_GUARDADA}::int`))
+/** Some do celular do motorista: a que ele montou é apagada de verdade; a da empresa só sai da tela dele. */
+async function tirarDoCelular(db: BancoPg, usuarioId: string, quais: SQL | undefined): Promise<number> {
+  const apagadas = await db.delete(linha).where(and(propriaDe(usuarioId), quais)).returning({ id: linha.id });
+  const escondidas = await db
+    .update(linha)
+    .set({ escondidaEm: new Date() })
+    .where(and(noCelularDe(usuarioId), isNotNull(linha.empresaId), quais))
     .returning({ id: linha.id });
-  return r.length;
+  return apagadas.length + escondidas.length;
 }
 
-/** O motorista apagou a linha: some de verdade, com paradas e eventos. Só do dono. */
-export async function apagarLinha(db: BancoPg, usuarioId: string, linhaId: string): Promise<boolean> {
-  const r = await db
-    .delete(linha)
-    .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)))
-    .returning({ id: linha.id });
-  return r.length > 0;
-}
+/** Limpeza das linhas vencidas deste motorista, fechadas ou esquecidas (paradas e eventos vão junto). Devolve quantas. */
+export const limparLinhasVencidas = (db: BancoPg, usuarioId: string): Promise<number> =>
+  tirarDoCelular(db, usuarioId, and(gte(linha.data, LIMPEZA_DESDE), sql`${linha.data} < ${HOJE_BRASILIA} - ${DIAS_GUARDADA}::int`));
+
+/** O motorista apagou a linha. Só do dono. */
+export const apagarLinha = async (db: BancoPg, usuarioId: string, linhaId: string): Promise<boolean> =>
+  (await tirarDoCelular(db, usuarioId, eq(linha.id, linhaId))) > 0;
 
 export interface LinhaAberta {
   id: string;
   data: string;
+  daEmpresa: boolean;
   total: number;
   marcadas: number;
 }
 
 /**
- * Linhas recentes que ficaram sem fechar (de outro dia, ou outra de hoje), fora a que o
+ * Linhas recentes que ficaram sem fechar (de outro dia, ou outra de hoje), fora as que o
  * Início já mostra. Sem isto elas sumiam da tela e ninguém fechava.
  */
-export async function linhasAbertas(db: BancoPg, usuarioId: string, menos?: string): Promise<LinhaAberta[]> {
+export async function linhasAbertas(db: BancoPg, usuarioId: string, menos: string[] = []): Promise<LinhaAberta[]> {
   const rows = await db
     .select({
       id: linha.id,
       data: linha.data,
+      daEmpresa: sql<boolean>`${linha.empresaId} is not null`,
       total: count(parada.id),
       marcadas: sql<number>`count(*) filter (where ${parada.status} in ('feita', 'nao_deu'))`,
     })
@@ -278,10 +333,12 @@ export async function linhasAbertas(db: BancoPg, usuarioId: string, menos?: stri
     .leftJoin(parada, eq(parada.linhaId, linha.id))
     .where(
       and(
-        eq(linha.usuarioId, usuarioId),
+        noCelularDe(usuarioId),
         ne(linha.status, "encerrada"),
+        // A linha que a empresa já enviou para amanhã não está "esquecida".
+        sql`${linha.data} <= ${HOJE_BRASILIA}`,
         sql`${linha.data} >= ${HOJE_BRASILIA} - ${DIAS_GUARDADA}::int`,
-        menos ? ne(linha.id, menos) : undefined,
+        menos.length ? notInArray(linha.id, menos) : undefined,
       ),
     )
     .groupBy(linha.id)
@@ -289,14 +346,12 @@ export async function linhasAbertas(db: BancoPg, usuarioId: string, menos?: stri
   return rows.map((r) => ({ ...r, total: Number(r.total), marcadas: Number(r.marcadas) }));
 }
 
-/** Data (AAAA-MM-DD) da linha do dono; null se não for dele. */
-export async function dataDaLinha(db: BancoPg, usuarioId: string, linhaId: string): Promise<string | null> {
-  const [l] = await db.select({ data: linha.data }).from(linha).where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)));
-  return l?.data ?? null;
-}
-
-/** "segunda-feira, 15 de dezembro" a partir de AAAA-MM-DD (sem mexer com fuso). */
-export function dataPorExtenso(data: string): string {
-  const [a, m, d] = data.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d, 12)).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+/** Dia (AAAA-MM-DD) da linha e a empresa que enviou (null na que ele montou); null se não for dele. */
+export async function dadosDaLinha(db: BancoPg, usuarioId: string, linhaId: string): Promise<{ data: string; empresa: string | null } | null> {
+  const [l] = await db
+    .select({ data: linha.data, empresa: empresa.nome })
+    .from(linha)
+    .leftJoin(empresa, eq(empresa.id, linha.empresaId))
+    .where(and(eq(linha.id, linhaId), noCelularDe(usuarioId)));
+  return l ?? null;
 }
