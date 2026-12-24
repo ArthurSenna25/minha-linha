@@ -20,8 +20,8 @@ async function criarLinha(page: Page) {
   await page.getByRole("button", { name: "Colar ou digitar" }).click();
   await page.getByLabel("Lista do dia").fill("lista de exemplo");
   await page.getByRole("button", { name: "Ler a lista" }).click();
-  await page.getByRole("button", { name: "Salvar e calcular a rota" }).click();
-  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}(\?salva=1(&calcular=1)?)?$/);
+  await page.getByRole("button", { name: "Salvar e montar a rota" }).click();
+  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}(\?salva=1)?$/);
 }
 
 const foto = (page: Page, nome: string, proj: string) => page.screenshot({ path: `test-results/telas/${nome}-${proj}.png`, fullPage: true });

@@ -84,6 +84,11 @@ export function LerFotos({ onPronto }: Props) {
     setFotos((a) => a.filter((x) => x.id !== id));
   }
 
+  /** A ordem das fotos é a ordem das paradas: a galeria nem sempre entrega na ordem certa. */
+  function passarAntes(i: number) {
+    setFotos((a) => (i > 0 && i < a.length ? [...a.slice(0, i - 1), a[i], a[i - 1], ...a.slice(i + 1)] : a));
+  }
+
   async function ler() {
     setAviso("");
     const faltam = fotos.filter((f) => !lidas[f.id]);
@@ -134,10 +139,13 @@ export function LerFotos({ onPronto }: Props) {
         </p>
       ) : null}
 
+      {fotos.length > 1 ? <p className="text-apoio text-ink-muted">As paradas entram na ordem das fotos: 1, 2, 3… Confira.</p> : null}
+
       {fotos.length ? (
         <ul className="grid grid-cols-3 gap-3" aria-label="Fotos escolhidas">
           {fotos.map((f, i) => (
             <li key={f.id} className="flex flex-col gap-1">
+              <p className="text-rotulo text-ink-muted">Foto {i + 1}</p>
               {/* eslint-disable-next-line @next/next/no-img-element -- blob local, sem otimização */}
               <img src={f.url} alt={`Foto ${i + 1} da lista`} className={`aspect-[3/4] w-full rounded-md border-2 object-cover ${erros[f.id] ? "border-nao-deu" : "border-line"}`} />
               {lidas[f.id] ? (
@@ -150,6 +158,12 @@ export function LerFotos({ onPronto }: Props) {
                   <Icon name="x" size={20} />
                   Não deu
                 </p>
+              ) : null}
+              {i > 0 ? (
+                <Button variant="text" onClick={() => passarAntes(i)}>
+                  <span aria-hidden="true">← Antes</span>
+                  <span className="sr-only">Passar a foto {i + 1} para antes</span>
+                </Button>
               ) : null}
               <Button variant="text" onClick={() => tirar(f.id)}>
                 Tirar
@@ -182,6 +196,7 @@ export function LerFotos({ onPronto }: Props) {
           Continuar com o que li ({nLidas} {nLidas === 1 ? "foto" : "fotos"})
         </Button>
       ) : null}
+      {nErros && nLidas ? <p className="text-apoio text-ink-muted">A foto que faltar, se lida depois, entra no fim da lista.</p> : null}
 
       {fotos.length < MAX_FOTOS ? (
         <div className="flex flex-col gap-3">

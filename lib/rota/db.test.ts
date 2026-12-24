@@ -2,12 +2,13 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/db/schema";
 import { paradaVazia } from "@/lib/ia/esquema";
 import { confirmarPonto } from "@/lib/geo/geocodificar";
 import { lerPontos, salvarLinha } from "@/lib/linha/linha";
-import { otimizarLinha, reordenarParadas } from "./db";
+import { reordenarParadas } from "./db";
+import { estradaDaLinha } from "./estrada-linha";
 
 let pg: PGlite;
 let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -33,27 +34,34 @@ async function linhaComPontos(kms: (number | null)[]) {
 }
 
 describe("ordem da linha", () => {
-  it("otimizar reordena, põe sem ponto no fim, guarda km antes/depois e só mexe no que é do dono", async () => {
-    const { id, ps } = await linhaComPontos([30, null, 5, 15]); // A=30, B=sem ponto, C=5, D=15
-    expect(await otimizarLinha(db, "u2", id, { inicioMin: 480 })).toBeNull();
-    const r = await otimizarLinha(db, "u1", id, { inicioMin: 480 });
-    expect(r).toMatchObject({ semPonto: 1 });
-    expect(r!.kmDepois).toBeLessThan(r!.kmAntes);
+  it("a linha fica na ordem da lista, mesmo com a mais longe, prioridade ou horário no meio", async () => {
+    const lista = [par("A"), { ...par("B"), horarioAte: "09:00" }, { ...par("C"), prioridade: true }];
+    const id = (await salvarLinha(db, "u1", { paradas: lista }))!;
+    const ps = (await lerPontos(db, "u1", id))!;
+    for (const [i, km] of [30, 5, 15].entries()) await confirmarPonto(db, "u1", ps[i].id, leste(km));
     const depois = (await lerPontos(db, "u1", id))!;
-    expect(depois.map((p) => p.endereco[4])).toEqual(["C", "D", "A", "B"]);
-    expect(depois.map((p) => p.ordem)).toEqual([0, 1, 2, 3]);
-    const [l] = (await pg.query<{ km_ordem_original: number; km_otimizada: number }>(`select km_ordem_original, km_otimizada from linha where id='${id}'`)).rows;
-    expect(l.km_otimizada).toBeLessThan(l.km_ordem_original);
-    expect(ps).toHaveLength(4);
+    expect(depois.map((p) => p.endereco[4])).toEqual(["A", "B", "C"]);
+    expect(depois.map((p) => p.ordem)).toEqual([0, 1, 2]);
   });
 
-  it("paradas feitas ficam na frente ao reotimizar", async () => {
-    const { id, ps } = await linhaComPontos([5, 15, 25]);
-    await pg.exec(`update parada set status='feita' where id='${ps[2].id}'`); // C (25 km) já foi feita
-    await otimizarLinha(db, "u1", id, { inicioMin: 600 });
-    const depois = (await lerPontos(db, "u1", id))!;
-    expect(depois[0].endereco[4]).toBe("C");
-    expect(depois.slice(1).map((p) => p.endereco[4])).toEqual(["B", "A"]); // a partir de 25 km, o mais perto é o de 15
+  it("tempo pela estrada: pede ao Geoapify base → paradas na ordem da tela → base, só para o dono", async () => {
+    const { id, ps } = await linhaComPontos([30, null, 5]); // A=30 km, B=sem ponto, C=5 km
+    const urls: URL[] = [];
+    vi.stubEnv("GEOAPIFY_API_KEY", "teste");
+    vi.stubGlobal("fetch", async (u: URL) => {
+      urls.push(u);
+      const legs = [1, 2, 3].map(() => ({ distance: 1000, time: 60 }));
+      return Response.json({ features: [{ properties: { legs } }] });
+    });
+    const pedidos = ps.map((p) => p.id);
+    expect((await estradaDaLinha(db, "u2", id, pedidos)).ok).toBe(false);
+    const r = await estradaDaLinha(db, "u1", id, pedidos);
+    expect(r).toMatchObject({ ok: true, ids: [ps[0].id, ps[2].id] });
+    const lngs = urls[0].searchParams.get("waypoints")!.split("|").map((w) => Number(w.split(",")[1]));
+    expect(lngs).toEqual([-49.75, leste(30).lng, leste(5).lng, -49.75]);
+    expect(urls).toHaveLength(1);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("reordenar à mão exige exatamente as paradas da linha", async () => {

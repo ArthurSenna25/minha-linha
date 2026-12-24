@@ -1,6 +1,6 @@
 # PROGRESS — Minha Linha (manter ≤ 40 linhas; o Claude lê só isto ao retomar)
 
-**Nível:** N2 + IA · **Fase atual:** F6 Modo Em rota (PR aberto) · **Atualizado:** 14/12/2026
+**Nível:** N2 + IA · **Fase atual:** piloto (ajustes do motorista) · **Atualizado:** 24/12/2026
 
 ## Feito
 - Planejamento: PLANO-MESTRE, PRODUCT, ADRS, UX-E-USABILIDADE, prompts.
@@ -147,6 +147,13 @@
 - Na linha: a alça "Mover" (botão quadrado que não fazia nada ao tocar) virou **pontinhos no canto do cartão** (sinal de arrastar); tocar nela explica "segure e arraste". "Editar" ocupa a largura toda e a folha da parada ganhou **"Fazer primeiro"** e **"Deixar para o fim"** (para quem não quer arrastar).
 - Segurança/infra: nenhuma action nova (tudo usa `reordenarAcao`, que confere o dono); só tela.
 - Não verificado: dedo real no celular; a linha azul no e2e (o canvas do mapa sai em branco na captura headless; a ordem do traço tem teste unitário).
+
+## Ordem de carregamento (Senna, 24/12) — ADR-008
+- O cálculo da "melhor ordem" saiu inteiro: `otimizar()`, "Calcular rota"/"Calcular de novo", "Arrumar o que falta pelo caminho mais curto" e as actions correspondentes. A linha fica na ordem do print, fotos, áudio ou texto; só o motorista muda (arrastar, Fazer primeiro, Deixar para o fim, Pular, Ir agora).
+- Tempo e km pela estrada: a tela pede sozinha para a ordem atual (`POST /api/estrada`: sessão, zod, 120/h por usuário, cota do dia; 1 vez por ordem, guardado só na memória). É rota e não action para não segurar os toques.
+- Fotos: numeradas, com "← Antes" para acertar a ordem. Prompt da IA reforça: não reordenar nem reagrupar.
+- Segurança/LGPD/custo: nada novo guardado; coordenadas vêm do banco; só o dono; sem dependência; mais chamadas ao Routing (antes só no botão), dentro da trava do dia.
+- NÃO verificado: celular real, WebKit (só Chromium nesta rodada), leitura real da IA com o prompt novo, ordem devolvida pela galeria em cada aparelho, resposta real do Routing.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.

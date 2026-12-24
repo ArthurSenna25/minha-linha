@@ -28,6 +28,12 @@ test("várias fotos: tenta de novo sozinho, uma falha não perde as outras, repe
   await page.locator('input[type="file"][multiple]').setInputFiles([1, 2, 3].map((n) => ({ name: `print-${n}.png`, mimeType: "image/png", buffer: PNG })));
   await expect(page.getByRole("list", { name: "Fotos escolhidas" }).locator("li")).toHaveCount(3);
 
+  // A ordem das fotos é a ordem das paradas: dá para passar uma foto para antes.
+  const miniaturas = () => page.getByRole("list", { name: "Fotos escolhidas" }).locator("img").evaluateAll((els) => els.map((e) => e.getAttribute("src")));
+  const [a, b, c] = await miniaturas();
+  await page.getByRole("button", { name: "Passar a foto 2 para antes" }).click();
+  expect(await miniaturas()).toEqual([b, a, c]);
+
   await page.getByRole("button", { name: "Ler as 3 fotos" }).click();
   // A 3ª falha nas 3 tentativas; as duas primeiras ficam lidas.
   await expect(page.getByText("Li 2 de 3 fotos.")).toBeVisible({ timeout: 30_000 });

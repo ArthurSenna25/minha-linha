@@ -8,26 +8,27 @@ import { EditarParada } from "@/app/linha/editar-parada";
 import type { Parada } from "@/lib/ia/esquema";
 import { Mapa, type Pino } from "@/components/mapa/mapa";
 import type { ParadaRota } from "@/lib/linha/linha";
-import { minutosDoRelogio, planejar, relogio, type Previsao } from "@/lib/rota/otimizar";
+import { minutosDoRelogio, planejar, relogio, type Previsao } from "@/lib/rota/previsao";
 import { paraPlano, trajetoDoDia } from "@/lib/rota/plano";
 import type { Perna } from "@/lib/geo/estrada";
-import { calcularRotaAcao, editarParadaAcao, estradaAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
+import type { ResultadoEstrada } from "@/lib/rota/estrada-linha";
+import { editarParadaAcao, iniciarRotaAcao, reordenarAcao } from "./acoes";
 import { useAoVoltar } from "./ao-voltar";
 import { FecharDia } from "./fechar-dia";
 import { useArrastar } from "./arrastar";
 import { Saida } from "./saida";
 
 const SAIDA_PADRAO = "08:00";
-const ESPERA_ESTRADA_MS = 1800; // depois de mexer na ordem, espera o motorista parar de arrastar
+const ESPERA_ESTRADA_MS = 1800; // espera o motorista parar de arrastar antes de pedir o tempo pela estrada
 const CHAVE_SAIDA = "ml:saida";
+/** Tempo pela estrada já pedido, por ordem: voltar para a tela não gasta crédito de novo (só na memória). */
+const estradasGuardadas = new Map<string, Perna[]>();
 
 interface Props {
   linhaId: string;
   paradas: ParadaRota[];
   base: { lat: number; lng: number; endereco: string } | null;
   status: "rascunho" | "montada" | "em_rota" | "encerrada";
-  /** Veio da conferência: ao abrir, já calcula a rota. */
-  calcularAoAbrir?: boolean;
 }
 
 function resumo(p: ParadaRota): string {
@@ -53,7 +54,7 @@ const post = (url: string, corpo: unknown) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
 
 /** A linha do dia: mapa no alto, paradas embaixo; o motorista confirma ou move o ponto de cada uma. */
-export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcularAoAbrir = false }: Props) {
+export function RotaDoDia({ linhaId, paradas: doServidor, base, status }: Props) {
   const router = useRouter();
   // A ordem mudada na tela vale só para os dados do servidor em que foi feita; quando chegam novos, vale o banco.
   const [local, setOrdemLocal] = useState<{ de: ParadaRota[]; ids: string[] } | null>(null);
@@ -65,12 +66,8 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
   );
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const saida = escolhida ?? (guardada && minutosDoRelogio(guardada) != null ? guardada : SAIDA_PADRAO);
-  const [calculando, setCalculando] = useState(false);
   const [iniciando, setIniciando] = useState(false);
-  useAoVoltar(() => {
-    setIniciando(false);
-    setCalculando(false);
-  });
+  useAoVoltar(() => setIniciando(false));
 
   // Ordem na tela: a que o motorista acabou de mudar (até o servidor confirmar) ou a do banco.
   const paradas = useMemo(() => {
@@ -84,12 +81,8 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
   const [aviso, setAviso] = useState<string | null>(null);
   const [achando, setAchando] = useState(false);
   const [cheio, setCheio] = useState(false);
-  const [calculada, setCalculada] = useState(false);
-  // Terminou de achar os endereços (ou não havia o que achar): só então vale o cálculo automático.
-  const [geoFeita, setGeoFeita] = useState(() => !doServidor.some((p) => p.lat == null && p.endereco));
   const [editando, setEditando] = useState<string | null>(null);
   const tentou = useRef(false);
-  const autoFeito = useRef(false);
 
   // Tela cheia do mapa: Esc fecha e a página de trás não rola.
   useEffect(() => {
@@ -123,10 +116,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
         router.refresh();
       })
       .catch(() => setAviso("Sem conexão para achar os endereços agora. Tente de novo mais tarde."))
-      .finally(() => {
-        setAchando(false);
-        setGeoFeita(true);
-      });
+      .finally(() => setAchando(false));
   }, [linhaId, semPonto.length, router]);
 
   const pinos: Pino[] = useMemo(
@@ -149,11 +139,11 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
   }
 
   const inicioMin = minutosDoRelogio(saida) ?? 8 * 60;
-  const [estrada, setEstrada] = useState<{ chave: string; pernas: Perna[] } | null>(null);
+  const [estradas, setEstradas] = useState<ReadonlyMap<string, Perna[]>>(() => new Map(estradasGuardadas));
   const paraOPlano = useMemo(() => paraPlano(paradas), [paradas]);
-  const chaveOrdem = `${base?.lat},${base?.lng}|${paraOPlano.map((p) => p.id).join(",")}`;
-  // Tempo real só vale para a ordem em que foi pedido; mudou a ordem, volta ao aproximado.
-  const pernasReais = estrada && base && estrada.chave === chaveOrdem ? estrada.pernas : undefined;
+  const chaveOrdem = `${base?.lat},${base?.lng}|${paraOPlano.map((p) => `${p.id}@${p.lat},${p.lng}`).join(";")}`;
+  // Tempo real só vale para a ordem (e os pontos) em que foi pedido; mudou, volta ao aproximado.
+  const pernasReais = base ? estradas.get(chaveOrdem) : undefined;
   const plano = useMemo(() => planejar(paraOPlano, base, inicioMin, base, pernasReais), [paraOPlano, base, inicioMin, pernasReais]);
   const previsao = useMemo(() => new Map<string, Previsao>(plano.previsoes.map((x) => [x.id, x])), [plano]);
 
@@ -176,29 +166,25 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
 
   const { lista, alca, cartao, estiloDoItem, arrastando, anuncio } = useArrastar({ ids: paradas.map((p) => p.id), onSoltar: (ids) => void reordenar(ids) });
 
-  // Depois de mexer na ordem de uma rota já calculada, busca o tempo real da ordem nova (sem pressa e sem repetir).
-  const falhouEstrada = useRef("");
+  // Tempo e km pela estrada da ordem que está na tela: busca sozinho, sem pressa e uma vez por ordem.
+  const pedidas = useRef(new Set<string>());
   useEffect(() => {
-    if (!calculada || !base || pernasReais || arrastando != null || paraOPlano.length === 0) return;
-    if (falhouEstrada.current === chaveOrdem) return;
+    if (!base || pernasReais || achando || arrastando != null || paraOPlano.length === 0) return;
+    if (pedidas.current.has(chaveOrdem)) return;
     const ids = paraOPlano.map((p) => p.id);
-    let vivo = true;
     const t = setTimeout(() => {
-      estradaAcao({ linhaId, ids })
-        .then((r) => {
-          if (!vivo) return;
-          if (r.ok) setEstrada({ chave: `${base.lat},${base.lng}|${r.ids.join(",")}`, pernas: r.pernas });
-          else falhouEstrada.current = chaveOrdem;
+      pedidas.current.add(chaveOrdem);
+      post("/api/estrada", { linhaId, ids })
+        .then(async (r) => {
+          const j = (await r.json()) as ResultadoEstrada;
+          if (!r.ok || !j.ok || j.ids.join() !== ids.join()) return;
+          estradasGuardadas.set(chaveOrdem, j.pernas);
+          setEstradas(new Map(estradasGuardadas));
         })
-        .catch(() => {
-          falhouEstrada.current = chaveOrdem;
-        });
+        .catch(() => {}); // sem a estrada a tela segue com o tempo aproximado
     }, ESPERA_ESTRADA_MS);
-    return () => {
-      vivo = false;
-      clearTimeout(t);
-    };
-  }, [calculada, base, pernasReais, arrastando, paraOPlano, chaveOrdem, linhaId]);
+    return () => clearTimeout(t);
+  }, [base, pernasReais, achando, arrastando, paraOPlano, chaveOrdem, linhaId]);
 
   async function comecar() {
     setIniciando(true);
@@ -209,35 +195,6 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
     }
     router.push(`/linha/${linhaId}/rota`);
   }
-
-  async function calcular() {
-    setCalculando(true);
-    setAviso(null);
-    const r = await calcularRotaAcao({ linhaId, inicioMin }).catch(() => ({ ok: false as const, erro: "Sem conexão agora. A ordem atual continua." }));
-    setCalculando(false);
-    if (!r.ok) return setAviso(r.erro);
-    const { kmAntes, kmDepois, semPonto } = r.resumo;
-    if (paradas.length - semPonto < 2) return setAviso("Falta o ponto no mapa de quase todas as paradas. Toque em “Editar” nas que faltam e confira o endereço.");
-    setCalculada(true);
-    if (r.estrada.ok) setEstrada({ chave: `${base?.lat},${base?.lng}|${r.estrada.ids.join(",")}`, pernas: r.estrada.pernas });
-    const economia = Math.round(kmAntes - kmDepois);
-    setAviso(
-      (economia >= 1 ? `Pronto: de ${Math.round(kmAntes)} km para ${Math.round(kmDepois)} km.` : "Pronto: a ordem já estava boa.") +
-        (r.estrada.ok ? "" : ` ${r.estrada.erro}`) +
-        (semPonto ? ` ${semPonto} sem ponto no mapa ${semPonto === 1 ? "ficou" : "ficaram"} no fim.` : ""),
-    );
-    router.refresh();
-  }
-
-  // Veio da conferência: com os pontos achados e a saída definida, já calcula (uma vez).
-  useEffect(() => {
-    if (!calcularAoAbrir || autoFeito.current || !geoFeita || achando || !base || calculando) return;
-    autoFeito.current = true;
-    router.replace(`/linha/${linhaId}`);
-    void calcular();
-    // calcular() lê o estado atual; só dispara uma vez
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calcularAoAbrir, geoFeita, achando, base]);
 
   async function guardarEdicao(id: string, p: Parada) {
     const antes = paradas.find((x) => x.id === id);
@@ -283,7 +240,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
         ) : null}
       </header>
 
-      <section className="flex flex-col gap-3 rounded-lg border-2 border-border p-4" aria-label="Horário e ordem">
+      <section className="flex flex-col gap-3 rounded-lg border-2 border-border p-4" aria-label="Saída e previsão">
         <Saida atual={base ? base.endereco || "Posição salva" : null} onSalvou={() => router.refresh()} />
         <label className="flex items-center justify-between gap-3 text-corpo-forte">
           Saio às
@@ -300,11 +257,11 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
             {plano.voltaMin != null ? <> · volta às <strong>{relogio(plano.voltaMin)}</strong></> : <> · termina às <strong>{relogio(plano.fimMin)}</strong></>}
             {plano.atrasadas ? ` · ${plano.atrasadas} ${plano.atrasadas === 1 ? "chega atrasada" : "chegam atrasadas"}` : ""}
             <span className="block text-apoio text-ink-muted">
-              {pernasReais ? "Tempos pela estrada (mais 5 min por parada)." : "Tempos aproximados. Toque em “Calcular rota” para ordenar e medir pela estrada."}
+              {pernasReais ? "Tempos pela estrada (mais 5 min por parada)." : "Tempos aproximados."}
             </span>
           </p>
         ) : null}
-        {!base ? <p className="text-apoio">Diga de onde você sai para calcular a rota.</p> : null}
+        {!base ? <p className="text-apoio">Diga de onde você sai para ver os tempos da rota.</p> : null}
       </section>
 
       <div
@@ -356,7 +313,7 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
         {anuncio}
       </p>
       {paradas.filter((p) => p.status === "pendente").length > 1 ? (
-        <p className="text-apoio text-ink-muted">Para mudar a ordem, segure uma parada e arraste. Ou toque em “Editar” e escolha “Fazer primeiro” ou “Deixar para o fim”.</p>
+        <p className="text-apoio text-ink-muted">A rota segue a ordem da sua lista. Para mudar, segure uma parada e arraste, ou toque em “Editar”.</p>
       ) : null}
       <ol ref={lista} className="flex list-none flex-col gap-3 p-0" aria-label="Paradas na ordem da rota">
         {paradas.map((p, i) => {
@@ -416,28 +373,10 @@ export function RotaDoDia({ linhaId, paradas: doServidor, base, status, calcular
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-line-subtle bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto flex max-w-md flex-col gap-1">
-          {status === "em_rota" || calculada ? (
-            <>
-              <Button variant="primary" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
-                {status === "em_rota" ? "Continuar a rota" : "Começar a rota"}
-              </Button>
-              {status === "em_rota" ? <FecharDia linhaId={linhaId} paradas={paradas} /> : null}
-              {status === "rascunho" || status === "montada" ? (
-                <Button variant="text" className="self-center" loading={calculando} loadingLabel="Calculando…" onClick={() => void calcular()}>
-                  Calcular de novo
-                </Button>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <Button variant="primary" loading={calculando} loadingLabel="Calculando a rota…" onClick={() => void calcular()} disabled={!base || plano.previsoes.length < 2}>
-                Calcular rota
-              </Button>
-              <Button variant="text" className="self-center" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
-                Começar assim mesmo
-              </Button>
-            </>
-          )}
+          <Button variant="primary" loading={iniciando} loadingLabel="Abrindo…" onClick={() => void comecar()} disabled={paradas.length === 0}>
+            {status === "em_rota" ? "Continuar a rota" : "Começar a rota"}
+          </Button>
+          {status === "em_rota" ? <FecharDia linhaId={linhaId} paradas={paradas} /> : null}
         </div>
       </div>
 
