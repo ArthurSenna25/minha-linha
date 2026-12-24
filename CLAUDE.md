@@ -16,7 +16,7 @@ dev: `pnpm dev` · build: `pnpm build` · lint: `pnpm lint` · tipos: `pnpm type
 - Mapas e endereços: **Geoapify plano Free** (ADR-007). Atribuição "Powered by Geoapify" + © OpenStreetMap sempre visível. Coordenada guardada só quando confirmada pelo motorista.
 - **Custo zero (ADR-005 revista pela ADR-007):** nenhuma dependência ou serviço pago. Toda chamada ao Geoapify/IA passa pelo contador diário no banco (parar bem antes de 3.000 créditos/dia) e, se a cota acabar, o app cai no modo manual sem quebrar.
 - Áudio e foto nunca são salvos. Chamadas a IA e mapas: autenticadas, com rate limit por usuário e limite de tamanho.
-- Toda linha/parada/evento pertence a um usuário: checar dono em TODA rota e action.
+- Toda linha/parada/evento pertence a um usuário: checar dono em TODA rota e action e acessar o banco por `comoUsuario()` (ADR-010), nunca `getDb()`.
 - Estado do modo rota salvo a cada ação (local + servidor); o app sempre retoma na parada atual.
 - Copy no vocabulário do motorista (linha, entrega, coleta, base, "Não deu"). Sem jargão técnico na interface.
 

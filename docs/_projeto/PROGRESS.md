@@ -174,6 +174,14 @@
 - Next 16.5.1 → 16.5.3 (correções de segurança).
 - Não verificado: iPhone real e WebKit nestas telas; consulta real de vazamento (rede bloqueada no ambiente de teste).
 
+## Trava por usuário no banco (24/12) — ADR-010, entrega A dos papéis
+- Todo acesso a dado de motorista passa por `comoUsuario()` (`lib/db/como-usuario.ts`): o banco só mostra o que é daquela conta, mesmo se a consulta esquecer o filtro. Nenhuma tela mudou.
+- Migração 0005: papel `app_web`, permissões mínimas, políticas em 7 tabelas, somas de cota em `privado.*`. Aplicar ANTES de publicar o app; para desfazer, voltar o app antes do SQL.
+- Tabela nova: classificar em `lib/db/trava.test.ts` (o teste quebra até isso ser feito).
+- Verificado: Vitest, build, 58 e2e (Chromium 360/390), Postgres 16 com dono sem superusuário (aplica, desfaz, reaplica). Custo medido com atraso simulado: de 7 a 30 ms por tela.
+- NÃO verificado: celular real, WebKit.
+- Próximo: entrega B (empresa, vínculo, papéis e convites).
+
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

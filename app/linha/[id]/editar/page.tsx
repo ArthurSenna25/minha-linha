@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { exigirSessao } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { comoUsuario } from "@/lib/db/como-usuario";
 import { lerLinha } from "@/lib/linha/linha";
 import { Conferencia } from "../../conferencia";
 
@@ -16,7 +16,7 @@ async function Editar({ params }: PageProps<"/linha/[id]/editar">) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   // Confere o dono: linha de outro motorista dá "não encontrada".
-  const l = await lerLinha(getDb(), user.id, id);
+  const l = await comoUsuario(user.id, (db) => lerLinha(db, user.id, id));
   if (!l) notFound();
   return <Conferencia linhaId={l.id} inicial={l.paradas} chaveLocal={`ml:rascunho:${l.id}`} />;
 }

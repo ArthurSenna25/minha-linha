@@ -1,7 +1,7 @@
 "use server";
 
 import { getSessao } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { comoUsuario } from "@/lib/db/como-usuario";
 import { salvarLinhaSchema } from "@/lib/ia/esquema";
 import { salvarLinha } from "@/lib/linha/linha";
 
@@ -14,7 +14,7 @@ export async function salvarLinhaAcao(dados: unknown): Promise<ResultadoSalvar> 
   const v = salvarLinhaSchema.safeParse(dados);
   if (!v.success) return { ok: false, erro: "Confira as paradas: tem campo com dado estranho (horário ou texto longo demais)." };
   try {
-    const id = await salvarLinha(getDb(), sessao.user.id, v.data);
+    const id = await comoUsuario(sessao.user.id, (db) => salvarLinha(db, sessao.user.id, v.data));
     if (!id) return { ok: false, erro: "Essa linha não pode mais ser mudada aqui." };
     return { ok: true, linhaId: id };
   } catch (e) {

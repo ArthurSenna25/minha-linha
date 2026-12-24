@@ -4,7 +4,7 @@
  * Ordem das travas: sessão → tamanho/formato → limite por usuário → cota do dia → IA.
  */
 import { getLimitador, getSessao } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { comoUsuario } from "@/lib/db/como-usuario";
 import { reservarChamadaIa } from "@/lib/ia/cota";
 import { ErroIa, extrairParadas } from "@/lib/ia/extrair";
 import { lerPedido, MENSAGENS_IA } from "@/lib/ia/pedido";
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
 
   const lim = await getLimitador().consumir(`ia:${usuarioId}`, LIMITE_POR_USUARIO.max, LIMITE_POR_USUARIO.janelaSeg);
   if (!lim.ok) return erro(429, MENSAGENS_IA.limite(Math.ceil(lim.esperarSeg / 60)), true);
-  if (!(await reservarChamadaIa(getDb(), usuarioId))) return erro(429, MENSAGENS_IA.cota, true);
+  if (!(await comoUsuario(usuarioId, (db) => reservarChamadaIa(db, usuarioId)))) return erro(429, MENSAGENS_IA.cota, true);
 
   try {
     const paradas = await extrairParadas(lido.entrada);

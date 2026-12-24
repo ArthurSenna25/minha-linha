@@ -1,7 +1,7 @@
 /** Acha no mapa as paradas da linha que ainda não têm ponto. Dono, limite por hora e cota do dia. */
 import { z } from "zod";
 import { getLimitador, getSessao } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { travaDe } from "@/lib/db/como-usuario";
 import { geocodificarLinha } from "@/lib/geo/geocodificar";
 
 export const maxDuration = 60;
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const lim = await getLimitador().consumir(`geo:${sessao.user.id}`, 20, 60 * 60);
   if (!lim.ok) return Response.json({ erro: "Muitas buscas seguidas. Marque os pontos à mão ou tente mais tarde." }, { status: 429 });
   try {
-    const r = await geocodificarLinha(getDb(), sessao.user.id, v.data.linhaId);
+    const r = await geocodificarLinha(travaDe(sessao.user.id), sessao.user.id, v.data.linhaId);
     if (!r) return Response.json({ erro: "Linha não encontrada." }, { status: 404 });
     return Response.json(r);
   } catch (e) {

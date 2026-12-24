@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { getLimitador, getSessao } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { travaDe } from "@/lib/db/como-usuario";
 import { MAX_PONTOS_ESTRADA } from "@/lib/geo/estrada";
 import { estradaDaLinha } from "@/lib/rota/estrada-linha";
 
@@ -17,5 +17,5 @@ export async function POST(request: Request) {
   if (!v.success) return Response.json({ erro: "Pedido inválido." }, { status: 400 });
   const lim = await getLimitador().consumir(`estrada:${sessao.user.id}`, 120, 60 * 60);
   if (!lim.ok) return Response.json({ erro: "Muitas consultas seguidas." }, { status: 429 });
-  return Response.json(await estradaDaLinha(getDb(), sessao.user.id, v.data.linhaId, v.data.ids));
+  return Response.json(await estradaDaLinha(travaDe(sessao.user.id), sessao.user.id, v.data.linhaId, v.data.ids));
 }

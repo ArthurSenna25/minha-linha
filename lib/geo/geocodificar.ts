@@ -6,6 +6,7 @@
  */
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
+import type { Abrir } from "@/lib/db/como-usuario";
 import { enderecoSalvo, geoCache, linha, parada, usuario } from "@/lib/db/schema";
 import { reservarCreditos, PROVEDOR_GEO } from "./cota";
 import { buscarEndereco, ErroGeo, type Achado } from "./geoapify";
@@ -23,48 +24,59 @@ type Buscar = (endereco: string, cidade: string, vies: { lat: number; lng: numbe
 const VERSAO_CACHE = "v2 ";
 const CONCORRENCIA = 3;
 
+/** O banco é aberto em pedaços curtos (`abrir`): a busca no mapa acontece fora, sem prender conexão. */
 export async function geocodificarLinha(
-  db: BancoPg,
+  abrir: Abrir,
   usuarioId: string,
   linhaId: string,
   buscar: Buscar = buscarEndereco,
 ): Promise<ResultadoGeo | null> {
-  const [dono] = await db
-    .select({ id: linha.id, baseLat: usuario.baseLat, baseLng: usuario.baseLng })
-    .from(linha)
-    .innerJoin(usuario, eq(usuario.id, linha.usuarioId))
-    .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)));
-  if (!dono) return null;
+  const lido = await abrir(async (db) => {
+    const [dono] = await db
+      .select({ id: linha.id, baseLat: usuario.baseLat, baseLng: usuario.baseLng })
+      .from(linha)
+      .innerJoin(usuario, eq(usuario.id, linha.usuarioId))
+      .where(and(eq(linha.id, linhaId), eq(linha.usuarioId, usuarioId)));
+    if (!dono) return null;
+    const faltam = await db
+      .select({ id: parada.id, endereco: parada.endereco, cidade: parada.cidade })
+      .from(parada)
+      .where(and(eq(parada.linhaId, linhaId), isNull(parada.lat)));
+    return { dono, faltam };
+  });
+  if (!lido) return null;
+  const { dono, faltam } = lido;
   const vies = dono.baseLat != null && dono.baseLng != null ? { lat: dono.baseLat, lng: dono.baseLng } : CENTRO_LINS;
-
-  const faltam = await db
-    .select({ id: parada.id, endereco: parada.endereco, cidade: parada.cidade })
-    .from(parada)
-    .where(and(eq(parada.linhaId, linhaId), isNull(parada.lat)));
 
   const r: ResultadoGeo = { achadas: 0, naoAchadas: 0, semCota: false };
   const emAndamento = new Map<string, Promise<Achado | null>>();
 
-  async function achar(chave: string, endereco: string, cidade: string): Promise<Achado | null> {
-    const [salvo] = await db
-      .select()
-      .from(enderecoSalvo)
-      .where(and(eq(enderecoSalvo.usuarioId, usuarioId), eq(enderecoSalvo.textoNormalizado, chave)));
-    if (salvo)
-      return { lat: salvo.lat, lng: salvo.lng, enderecoFormatado: salvo.apelido, cidade: null, placeId: salvo.placeId, qualidade: "confirmada_manual" };
-    const [cache] = await db
-      .select()
-      .from(geoCache)
-      .where(and(eq(geoCache.provedor, PROVEDOR_GEO), eq(geoCache.consultaNormalizada, VERSAO_CACHE + chave)));
-    if (cache) {
-      await db.update(geoCache).set({ usos: sql`${geoCache.usos} + 1`, ultimoUsoEm: new Date() }).where(eq(geoCache.id, cache.id));
-      return { lat: cache.lat, lng: cache.lng, enderecoFormatado: cache.enderecoFormatado ?? "", cidade: cache.cidade, placeId: cache.placeId, qualidade: cache.qualidadeGeo };
-    }
-    if (r.semCota) return null;
-    if (!(await reservarCreditos(db, usuarioId, 1))) {
+  /** O que já temos de graça; senão, "buscar" (com o crédito já reservado) ou null (sem cota). */
+  const semGastar = (chave: string) =>
+    abrir(async (db): Promise<Achado | "buscar" | null> => {
+      const [salvo] = await db
+        .select()
+        .from(enderecoSalvo)
+        .where(and(eq(enderecoSalvo.usuarioId, usuarioId), eq(enderecoSalvo.textoNormalizado, chave)));
+      if (salvo)
+        return { lat: salvo.lat, lng: salvo.lng, enderecoFormatado: salvo.apelido, cidade: null, placeId: salvo.placeId, qualidade: "confirmada_manual" };
+      const [cache] = await db
+        .select()
+        .from(geoCache)
+        .where(and(eq(geoCache.provedor, PROVEDOR_GEO), eq(geoCache.consultaNormalizada, VERSAO_CACHE + chave)));
+      if (cache) {
+        await db.update(geoCache).set({ usos: sql`${geoCache.usos} + 1`, ultimoUsoEm: new Date() }).where(eq(geoCache.id, cache.id));
+        return { lat: cache.lat, lng: cache.lng, enderecoFormatado: cache.enderecoFormatado ?? "", cidade: cache.cidade, placeId: cache.placeId, qualidade: cache.qualidadeGeo };
+      }
+      if (r.semCota) return null;
+      if (await reservarCreditos(db, usuarioId, 1)) return "buscar";
       r.semCota = true;
       return null;
-    }
+    });
+
+  async function achar(chave: string, endereco: string, cidade: string): Promise<Achado | null> {
+    const pronto = await semGastar(chave);
+    if (pronto !== "buscar") return pronto;
     let a: Achado | null;
     try {
       a = await buscar(endereco, cidade, vies);
@@ -73,11 +85,10 @@ export async function geocodificarLinha(
       else console.error("[geocodificar] falha:", e instanceof Error ? e.message : "erro");
       return null;
     }
-    if (a && a.qualidade !== "confirmada_manual")
-      await db
-        .insert(geoCache)
-        .values({ provedor: PROVEDOR_GEO, consultaNormalizada: VERSAO_CACHE + chave, enderecoFormatado: a.enderecoFormatado, cidade: a.cidade, placeId: a.placeId, lat: a.lat, lng: a.lng, qualidadeGeo: a.qualidade })
-        .onConflictDoNothing();
+    if (a && a.qualidade !== "confirmada_manual") {
+      const novo = { provedor: PROVEDOR_GEO, consultaNormalizada: VERSAO_CACHE + chave, enderecoFormatado: a.enderecoFormatado, cidade: a.cidade, placeId: a.placeId, lat: a.lat, lng: a.lng, qualidadeGeo: a.qualidade };
+      await abrir((db) => db.insert(geoCache).values(novo).onConflictDoNothing());
+    }
     return a;
   }
 
@@ -98,10 +109,12 @@ export async function geocodificarLinha(
       r.naoAchadas++;
       return;
     }
-    await db
-      .update(parada)
-      .set({ lat: a.lat, lng: a.lng, qualidadeGeo: a.qualidade, enderecoFormatado: a.enderecoFormatado || null, placeId: a.placeId })
-      .where(and(eq(parada.id, p.id), eq(parada.linhaId, linhaId)));
+    await abrir((db) =>
+      db
+        .update(parada)
+        .set({ lat: a.lat, lng: a.lng, qualidadeGeo: a.qualidade, enderecoFormatado: a.enderecoFormatado || null, placeId: a.placeId })
+        .where(and(eq(parada.id, p.id), eq(parada.linhaId, linhaId))),
+    );
     r.achadas++;
   }
 

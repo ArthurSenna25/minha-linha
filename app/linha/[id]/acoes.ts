@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSessao } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { comoUsuario } from "@/lib/db/como-usuario";
 import { reservarCreditos } from "@/lib/geo/cota";
 import { buscarEndereco, ErroGeo } from "@/lib/geo/geoapify";
 import { lerAjustes, salvarBase } from "@/lib/geo/geocodificar";
@@ -18,7 +18,7 @@ export async function reordenarAcao(dados: unknown): Promise<{ ok: boolean }> {
   const sessao = await getSessao();
   const v = idsSchema.safeParse(dados);
   if (!sessao || !v.success) return { ok: false };
-  return { ok: await reordenarParadas(getDb(), sessao.user.id, v.data.linhaId, v.data.ids) };
+  return { ok: await comoUsuario(sessao.user.id, (db) => reordenarParadas(db, sessao.user.id, v.data.linhaId, v.data.ids)) };
 }
 
 const marcaSchema = z.object({
@@ -33,7 +33,7 @@ export async function iniciarRotaAcao(linhaId: unknown): Promise<{ ok: boolean }
   const sessao = await getSessao();
   const id = z.uuid().safeParse(linhaId);
   if (!sessao || !id.success) return { ok: false };
-  return { ok: await iniciarRota(getDb(), sessao.user.id, id.data) };
+  return { ok: await comoUsuario(sessao.user.id, (db) => iniciarRota(db, sessao.user.id, id.data)) };
 }
 
 /**
@@ -45,7 +45,7 @@ export async function marcarAcao(dados: unknown): Promise<{ ok: boolean; sumiu?:
   const v = marcaSchema.safeParse(dados);
   if (!sessao || !v.success) return { ok: false };
   try {
-    const ok = await marcarParada(getDb(), sessao.user.id, v.data);
+    const ok = await comoUsuario(sessao.user.id, (db) => marcarParada(db, sessao.user.id, v.data));
     // A tela nova vem junto com a resposta: sem janela em que a marca já saiu da fila e a tela ainda mostra o dado velho.
     if (ok) revalidatePath(`/linha/${v.data.linhaId}`, "layout");
     return ok ? { ok } : { ok, sumiu: true };
@@ -70,20 +70,19 @@ export async function salvarSaidaAcao(dados: unknown): Promise<ResultadoSaida> {
   const v = saidaSchema.safeParse(dados);
   if (!v.success) return { ok: false, erro: "Confira o endereço de saída." };
   const { endereco, cidade, lat, lng } = v.data;
-  const db = getDb();
   const id = sessao.user.id;
   if (lat != null && lng != null) {
-    await salvarBase(db, id, { lat, lng, endereco: "Onde estou agora" });
+    await comoUsuario(id, (db) => salvarBase(db, id, { lat, lng, endereco: "Onde estou agora" }));
     return { ok: true, endereco: "Onde estou agora" };
   }
   if (!endereco) return { ok: false, erro: "Escreva a rua e o número de onde você sai." };
-  if (!(await reservarCreditos(db, id, 1))) return { ok: false, erro: "A busca de endereços acabou por hoje. Use “Onde estou agora”." };
+  if (!(await comoUsuario(id, (db) => reservarCreditos(db, id, 1)))) return { ok: false, erro: "A busca de endereços acabou por hoje. Use “Onde estou agora”." };
   try {
-    const atual = await lerAjustes(db, id);
+    const atual = await comoUsuario(id, (db) => lerAjustes(db, id));
     const a = await buscarEndereco(endereco, cidade, atual.base ?? undefined);
     if (!a) return { ok: false, erro: "Não achei esse endereço. Confira a rua, o número e a cidade." };
     const nome = a.enderecoFormatado || endereco;
-    await salvarBase(db, id, { lat: a.lat, lng: a.lng, endereco: nome });
+    await comoUsuario(id, (db) => salvarBase(db, id, { lat: a.lat, lng: a.lng, endereco: nome }));
     return { ok: true, endereco: nome };
   } catch (e) {
     if (!(e instanceof ErroGeo)) console.error("[saida] falha:", e instanceof Error ? e.message : "erro");
@@ -97,7 +96,7 @@ export async function editarParadaAcao(dados: unknown): Promise<{ ok: boolean }>
   const v = z.object({ paradaId: z.uuid(), parada: paradaSchema }).safeParse(dados);
   if (!sessao || !v.success) return { ok: false };
   try {
-    return { ok: await editarParada(getDb(), sessao.user.id, v.data.paradaId, v.data.parada) };
+    return { ok: await comoUsuario(sessao.user.id, (db) => editarParada(db, sessao.user.id, v.data.paradaId, v.data.parada)) };
   } catch (e) {
     console.error("[editar-parada] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false };
@@ -110,7 +109,7 @@ export async function fecharDiaAcao(linhaId: unknown): Promise<{ ok: boolean }> 
   const id = z.uuid().safeParse(linhaId);
   if (!sessao || !id.success) return { ok: false };
   try {
-    return { ok: await fecharDia(getDb(), sessao.user.id, id.data) };
+    return { ok: await comoUsuario(sessao.user.id, (db) => fecharDia(db, sessao.user.id, id.data)) };
   } catch (e) {
     console.error("[fechar-dia] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false };
@@ -122,7 +121,7 @@ export async function reabrirDiaAcao(linhaId: unknown): Promise<{ ok: boolean }>
   const id = z.uuid().safeParse(linhaId);
   if (!sessao || !id.success) return { ok: false };
   try {
-    return { ok: await reabrirDia(getDb(), sessao.user.id, id.data) };
+    return { ok: await comoUsuario(sessao.user.id, (db) => reabrirDia(db, sessao.user.id, id.data)) };
   } catch (e) {
     console.error("[reabrir-dia] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false };
@@ -135,7 +134,7 @@ export async function apagarLinhaAcao(linhaId: unknown): Promise<{ ok: boolean }
   const id = z.uuid().safeParse(linhaId);
   if (!sessao || !id.success) return { ok: false };
   try {
-    return { ok: await apagarLinha(getDb(), sessao.user.id, id.data) };
+    return { ok: await comoUsuario(sessao.user.id, (db) => apagarLinha(db, sessao.user.id, id.data)) };
   } catch (e) {
     console.error("[apagar-linha] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false };

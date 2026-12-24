@@ -31,10 +31,8 @@ export async function reservarChamadaIa(db: BancoPg, usuarioId: string, limite =
       target: [usoApi.dia, usoApi.provedor, usoApi.usuarioId],
       set: { chamadas: sql`${usoApi.chamadas} + 1` },
     });
-  const [r] = await db
-    .select({ total: sql<number>`coalesce(sum(${usoApi.chamadas}), 0)::int` })
-    .from(usoApi)
-    .where(and(eq(usoApi.dia, DIA_PACIFICO), eq(usoApi.provedor, PROVEDOR_IA)));
+  // Só a soma de todos: o gasto de cada um continua escondido (função do banco).
+  const [r] = await db.select({ total: sql<string>`privado.chamadas_do_dia(${DIA_PACIFICO}, ${PROVEDOR_IA})` }).from(sql`(select 1) um`);
   if (Number(r.total) <= limite) return true;
   await db
     .update(usoApi)

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { exigirSessao } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { comoUsuario } from "@/lib/db/como-usuario";
 import { lerAjustes } from "@/lib/geo/geocodificar";
 import { FormularioAjustes } from "./formulario";
 
@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Ajustes · Minha Linha" };
 
 async function Ajustes() {
   const { user } = await exigirSessao();
-  const a = await lerAjustes(getDb(), user.id);
+  const a = await comoUsuario(user.id, (db) => lerAjustes(db, user.id));
   return <FormularioAjustes baseAtual={a.base?.endereco || (a.base ? "posição salva" : null)} app={a.appNavegacao} />;
 }
 

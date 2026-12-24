@@ -37,10 +37,8 @@ export async function reservarCreditos(
       target: alvo,
       set: { creditos: sql`${usoApi.creditos} + ${creditos}`, chamadas: sql`${usoApi.chamadas} + 1` },
     });
-  const [r] = await db
-    .select({ total: sql<string>`coalesce(sum(${usoApi.creditos}), 0)` })
-    .from(usoApi)
-    .where(and(eq(usoApi.dia, DIA), eq(usoApi.provedor, PROVEDOR_GEO)));
+  // O motorista só enxerga o próprio gasto; o total de todos vem de uma função do banco que devolve só a soma.
+  const [r] = await db.select({ total: sql<string>`privado.creditos_do_dia(${DIA}, ${PROVEDOR_GEO})` }).from(sql`(select 1) um`);
   if (Number(r.total) <= limite) return true;
   await db
     .update(usoApi)
