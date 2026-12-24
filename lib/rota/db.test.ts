@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { abrirComo } from "@/lib/db/como-usuario";
 import * as schema from "@/lib/db/schema";
 import { paradaVazia } from "@/lib/ia/esquema";
 import { confirmarPonto } from "@/lib/geo/geocodificar";
@@ -54,8 +55,8 @@ describe("ordem da linha", () => {
       return Response.json({ features: [{ properties: { legs } }] });
     });
     const pedidos = ps.map((p) => p.id);
-    expect((await estradaDaLinha(db, "u2", id, pedidos)).ok).toBe(false);
-    const r = await estradaDaLinha(db, "u1", id, pedidos);
+    expect((await estradaDaLinha(abrirComo(db, "u2"), "u2", id, pedidos)).ok).toBe(false);
+    const r = await estradaDaLinha(abrirComo(db, "u1"), "u1", id, pedidos);
     expect(r).toMatchObject({ ok: true, ids: [ps[0].id, ps[2].id] });
     const lngs = urls[0].searchParams.get("waypoints")!.split("|").map((w) => Number(w.split(",")[1]));
     expect(lngs).toEqual([-49.75, leste(30).lng, leste(5).lng, -49.75]);

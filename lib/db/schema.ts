@@ -1,7 +1,9 @@
 /**
  * Schema do banco (Supabase Postgres) — PLANO-MESTRE §6.
- * Regras: RLS ligado em TODAS as tabelas e nenhuma policy: só o servidor
- * (conexão do banco) acessa. Datas em UTC (timestamptz). Ids das tabelas do
+ * Regras: RLS ligado em TODAS as tabelas. As de dado do motorista têm política só para
+ * `app_web`, o papel que o app assume em `comoUsuario()`; as do login não têm nenhuma
+ * (só a conexão do servidor lê). Tabela nova nasce sem acesso para `app_web`: dar o
+ * GRANT na migração é decisão explícita. Datas em UTC (timestamptz). Ids das tabelas do
  * Better Auth são texto (a lib gera); as nossas usam uuid.
  * Os nomes de propriedade das 4 tabelas do Better Auth seguem o que a lib
  * espera (name, email, emailVerified...); no banco as colunas são snake_case.
@@ -17,6 +19,8 @@ import {
   jsonb,
   numeric,
   pgEnum,
+  pgPolicy,
+  pgRole,
   pgTable,
   primaryKey,
   text,
@@ -27,6 +31,12 @@ import {
 } from "drizzle-orm/pg-core";
 
 const agora = (nome: string) => timestamp(nome, { withTimezone: true }).notNull().defaultNow();
+
+/** Criado na migração 0005; aqui só para as políticas apontarem para ele. */
+export const appWeb = pgRole("app_web").existing();
+/** Quem está usando, informado por `comoUsuario()`. Sem isso é nulo e nenhuma linha aparece. */
+const EU = sql`(select current_setting('app.usuario_id', true))`;
+const doDono = (nome: string, regra: ReturnType<typeof sql>) => pgPolicy(nome, { for: "all", to: appWeb, using: regra, withCheck: regra });
 
 export const appNavegacao = pgEnum("app_navegacao", ["waze", "maps"]);
 export const statusLinha = pgEnum("status_linha", ["rascunho", "montada", "em_rota", "encerrada"]);
@@ -69,6 +79,7 @@ export const usuario = pgTable(
     updatedAt: agora("atualizado_em").$defaultFn(() => new Date()).$onUpdate(() => new Date()),
   },
   (t) => [
+    doDono("usuario_eu", sql`${t.id} = ${EU}`),
     check("usuario_base_lat", sql`${t.baseLat} is null or ${t.baseLat} between -90 and 90`),
     check("usuario_base_lng", sql`${t.baseLng} is null or ${t.baseLng} between -180 and 180`),
   ],
@@ -154,6 +165,7 @@ export const linha = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
+    doDono("linha_do_dono", sql`${t.usuarioId} = ${EU}`),
     index("linha_usuario_data_idx").on(t.usuarioId, t.data),
     check("linha_km", sql`coalesce(${t.kmOrdemOriginal}, 0) >= 0 and coalesce(${t.kmOtimizada}, 0) >= 0`),
     check("linha_min", sql`coalesce(${t.minOrdemOriginal}, 0) >= 0 and coalesce(${t.minOtimizada}, 0) >= 0`),
@@ -195,6 +207,7 @@ export const parada = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
+    doDono("parada_do_dono", sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.usuario_id = ${EU})`),
     index("parada_linha_ordem_idx").on(t.linhaId, t.ordem),
     check(
       "parada_janela",
@@ -219,6 +232,7 @@ export const evento = pgTable(
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    doDono("evento_do_dono", sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.usuario_id = ${EU})`),
     index("evento_linha_idx").on(t.linhaId, t.criadoEm),
     index("evento_parada_idx").on(t.paradaId),
   ],
@@ -240,6 +254,7 @@ export const enderecoSalvo = pgTable(
     criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    doDono("endereco_salvo_do_dono", sql`${t.usuarioId} = ${EU}`),
     uniqueIndex("endereco_salvo_usuario_texto_uq").on(t.usuarioId, t.textoNormalizado),
     check("endereco_salvo_lat", sql`${t.lat} between -90 and 90`),
     check("endereco_salvo_lng", sql`${t.lng} between -180 and 180`),
@@ -302,6 +317,8 @@ export const geoCache = pgTable(
     ultimoUsoEm: timestamp("ultimo_uso_em", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    // Compartilhado de propósito; não diz de quem é o endereço.
+    doDono("geo_cache_de_todos", sql`true`),
     uniqueIndex("geo_cache_provedor_consulta_uq").on(t.provedor, t.consultaNormalizada),
     check("geo_cache_lat", sql`${t.lat} between -90 and 90`),
     check("geo_cache_lng", sql`${t.lng} between -180 and 180`),
@@ -330,6 +347,7 @@ export const usoApi = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
+    doDono("uso_api_do_dono", sql`${t.usuarioId} = ${EU}`),
     primaryKey({ columns: [t.dia, t.provedor, t.usuarioId] }),
     index("uso_api_usuario_idx").on(t.usuarioId),
     check("uso_api_positivo", sql`${t.creditos} >= 0 and ${t.chamadas} >= 0`),

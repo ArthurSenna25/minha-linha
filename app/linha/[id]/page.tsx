@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Icon } from "@/components/ui";
 import { exigirSessao } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { comoUsuario } from "@/lib/db/como-usuario";
 import { lerAjustes } from "@/lib/geo/geocodificar";
 import { dataDaLinha, dataPorExtenso, guardadaAte, lerPontos } from "@/lib/linha/linha";
 import { statusDaLinha } from "@/lib/rota/andamento";
@@ -20,13 +20,15 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
   const { id } = await params;
   const { salva } = await searchParams;
   if (!UUID.test(id)) notFound();
-  const db = getDb();
   // Confere o dono: linha de outro motorista dá "não encontrada".
-  const paradas = await lerPontos(db, user.id, id);
-  if (!paradas) notFound();
-  const ajustes = await lerAjustes(db, user.id);
-  const status = (await statusDaLinha(db, user.id, id)) ?? "rascunho";
-  const data = await dataDaLinha(db, user.id, id);
+  const l = await comoUsuario(user.id, async (db) => {
+    const paradas = await lerPontos(db, user.id, id);
+    if (!paradas) return null;
+    const ajustes = await lerAjustes(db, user.id);
+    return { paradas, ajustes, status: (await statusDaLinha(db, user.id, id)) ?? ("rascunho" as const), data: await dataDaLinha(db, user.id, id) };
+  });
+  if (!l) notFound();
+  const { paradas, ajustes, status, data } = l;
   const dataExtenso = data ? dataPorExtenso(data) : "";
   if (status === "encerrada") {
     const ate = data ? guardadaAte(data) : null;

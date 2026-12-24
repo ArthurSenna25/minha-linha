@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { exigirSessao } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { comoUsuario } from "@/lib/db/como-usuario";
 import { ApagarLinha } from "@/app/linha/apagar-linha";
 import { dataPorExtenso, diasFechados, guardadaAte, limparLinhasVencidas, linhaDeHoje, linhasAbertas } from "@/lib/linha/linha";
 import { frasesDoDia } from "@/lib/rota/dia";
@@ -17,11 +17,12 @@ const botao = (variante: "primary" | "secondary") => `ml-btn ml-btn--${variante}
 async function Painel() {
   const { user } = await exigirSessao();
   const primeiroNome = user.name.split(" ")[0];
-  const db = getDb();
   // A limpeza dos 3 dias roda aqui, só nas linhas de quem abriu. Se falhar, o Início abre igual.
-  await limparLinhasVencidas(db, user.id).catch((e) => console.error("[limpeza] falha:", e instanceof Error ? e.message : "erro"));
-  const [hoje, historico] = await Promise.all([linhaDeHoje(db, user.id), diasFechados(db, user.id)]);
-  const abertas = await linhasAbertas(db, user.id, hoje?.id);
+  await comoUsuario(user.id, (db) => limparLinhasVencidas(db, user.id)).catch((e) => console.error("[limpeza] falha:", e instanceof Error ? e.message : "erro"));
+  const { hoje, historico, abertas } = await comoUsuario(user.id, async (db) => {
+    const hoje = await linhaDeHoje(db, user.id);
+    return { hoje, historico: await diasFechados(db, user.id), abertas: await linhasAbertas(db, user.id, hoje?.id) };
+  });
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-metrica">Olá, {primeiroNome}</h1>

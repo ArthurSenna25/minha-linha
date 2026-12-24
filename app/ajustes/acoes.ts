@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { getSessao } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { comoUsuario } from "@/lib/db/como-usuario";
 import { reservarCreditos } from "@/lib/geo/cota";
 import { buscarEndereco, ErroGeo } from "@/lib/geo/geoapify";
 import { lerAjustes, salvarBase } from "@/lib/geo/geocodificar";
@@ -33,27 +33,27 @@ export async function salvarAjustes(_: EstadoAjustes, dados: FormData): Promise<
   });
   if (!v.success) return { erro: "Confira os campos: tem algo que não entendi." };
   const { app, endereco, cidade, lat, lng } = v.data;
-  const db = getDb();
   const id = sessao.user.id;
-  const atual = await lerAjustes(db, id);
+  const atual = await comoUsuario(id, (db) => lerAjustes(db, id));
 
   if (lat != null && lng != null) {
-    await salvarBase(db, id, { lat, lng, endereco: "Posição do celular", appNavegacao: app });
+    await comoUsuario(id, (db) => salvarBase(db, id, { lat, lng, endereco: "Posição do celular", appNavegacao: app }));
     return { ok: "Pronto: sua base é onde você está agora." };
   }
   if (!endereco) {
-    if (atual.base) {
-      await salvarBase(db, id, { ...atual.base, appNavegacao: app });
+    const base = atual.base;
+    if (base) {
+      await comoUsuario(id, (db) => salvarBase(db, id, { ...base, appNavegacao: app }));
       return { ok: "Salvei." };
     }
     return { erro: "Escreva o endereço de onde você sai, ou toque em “Usar onde estou agora”." };
   }
-  if (!(await reservarCreditos(db, id, 1)))
+  if (!(await comoUsuario(id, (db) => reservarCreditos(db, id, 1))))
     return { erro: "A busca de endereços acabou por hoje. Toque em “Usar onde estou agora” estando na base." };
   try {
     const a = await buscarEndereco(endereco, cidade, atual.base ?? undefined);
     if (!a) return { erro: "Não achei esse endereço. Confira a rua, o número e a cidade, ou use “Usar onde estou agora”." };
-    await salvarBase(db, id, { lat: a.lat, lng: a.lng, endereco: a.enderecoFormatado || endereco, appNavegacao: app });
+    await comoUsuario(id, (db) => salvarBase(db, id, { lat: a.lat, lng: a.lng, endereco: a.enderecoFormatado || endereco, appNavegacao: app }));
     return { ok: `Base salva: ${a.enderecoFormatado || endereco}` };
   } catch (e) {
     if (!(e instanceof ErroGeo)) console.error("[ajustes] falha:", e instanceof Error ? e.message : "erro");

@@ -80,3 +80,12 @@ Data: 24/12/2026 · Status: aceita (autorizada pelo dono)
 **Decisão:** 1. Sessão conferida no banco a cada página: no máximo 90 dias, ou 30 sem uso. Senha de 12 letras ou mais, sem exigir símbolo, recusada se já vazou. Registro de segurança com tipo, conta, IP em HMAC e data, guardado por 6 meses.
 **Consequências:** o motorista digita a senha de novo pelo menos a cada 90 dias; a checagem de vazamento depende de serviço externo gratuito e, se ele cair, a troca segue com aviso no log; senhas antigas continuam valendo até serem trocadas.
 **Gatilho para revisitar:** mais de uma empresa ou papel no app, pedido de login por SMS/passkey, ou motorista perdendo o acesso com frequência.
+
+# ADR-010 · Trava por usuário no próprio banco
+Data: 24/12/2026 · Status: aceita (autorizada pelo dono)
+**Contexto:** o app conecta como `postgres`, que ignora o RLS; a separação entre contas dependia de cada consulta lembrar o filtro de dono. Com empresas e papéis chegando, um esquecimento mostraria dado de outra pessoa.
+**Alternativas:** 1) Só filtro no código 2) Papel sem login (`app_web`) assumido em cada transação, com políticas de RLS 3) Usuário de banco separado, com senha própria, para o app
+**Critérios:** proteger mesmo com erro de código, custo zero, nenhum segredo novo, funcionar no pooler em modo transação.
+**Decisão:** 2. `comoUsuario(id, fn)` abre uma transação, informa o usuário e vira `app_web`, que tem só as permissões necessárias e não lê as tabelas do login. O filtro de dono no código continua: são duas camadas. Um teste impede `getDb()` fora do login e da trava.
+**Consequências:** três idas a mais ao banco por acesso; tabela nova nasce fechada e exige GRANT e política na migração; chamada a mapa ou IA nunca fica dentro da transação. Não protege contra quem consiga rodar SQL livre no servidor (a conexão ainda é `postgres`): isso continua coberto por Zod e consultas parametrizadas.
+**Gatilho para revisitar:** segunda empresa usando de verdade (avaliar a alternativa 3) ou lentidão medida.
