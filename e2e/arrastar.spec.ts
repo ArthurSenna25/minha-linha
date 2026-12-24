@@ -23,7 +23,7 @@ async function montar(page: Page, proj: string) {
   await page.getByRole("button", { name: "Colar ou digitar" }).click();
   await page.getByLabel("Lista do dia").fill("lista de exemplo para teste");
   await page.getByRole("button", { name: "Ler a lista" }).click();
-  await page.getByRole("button", { name: "Salvar e calcular a rota" }).click();
+  await page.getByRole("button", { name: "Salvar e montar a rota" }).click();
   await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}/);
   await expect(page.locator(CARTOES)).toHaveCount(3);
 }

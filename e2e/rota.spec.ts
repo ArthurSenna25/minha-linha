@@ -10,7 +10,7 @@ const LIDAS = [
 
 const foto = (page: Page, nome: string, proj: string) => page.screenshot({ path: `test-results/telas/${nome}-${proj}.png`, fullPage: !nome.startsWith("em-rota") });
 
-test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melhor", async ({ page, context }, info) => {
+test("monta a rota na ordem da lista: marca os pontos, vê a previsão, muda a ordem e roda o dia", async ({ page, context }, info) => {
   test.setTimeout(90_000); // fluxo longo: monta a rota inteira e anda por ela
   const proj = info.project.name;
   await context.grantPermissions(["geolocation"]);
@@ -37,24 +37,25 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await page.getByRole("button", { name: "Colar ou digitar" }).click();
   await page.getByLabel("Lista do dia").fill("lista de exemplo para teste");
   await page.getByRole("button", { name: "Ler a lista" }).click();
-  await page.getByRole("button", { name: "Salvar e calcular a rota" }).click();
-  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}(\?salva=1(&calcular=1)?)?$/);
+  await page.getByRole("button", { name: "Salvar e montar a rota" }).click();
+  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}(\?salva=1)?$/);
 
-  // Dá um ponto a cada parada (sem Geoapify de verdade): A perto da saída, B e C em fila a leste (a ordem A, B, C já é a melhor; a conta automática não mexe nela).
+  // Dá um ponto a cada parada (sem Geoapify de verdade): A é a mais longe, de propósito. A linha tem de continuar A, B, C.
   await expect(page.locator("[data-alca]")).toHaveCount(3);
   const ids = await page.locator("[data-alca]").evaluateAll((els) => els.map((e) => e.getAttribute("data-alca")));
   expect(ids).toHaveLength(3);
-  const lngs = [0, 0.01, 0.02];
+  const lngs = [0.02, 0, 0.01];
   for (let i = 0; i < 3; i++) {
     const r = await page.request.post("/api/ponto", { data: { paradaId: ids[i], lat: -21.6783, lng: -49.7425 + lngs[i] } });
     expect(r.status()).toBe(200);
   }
-  // Endereço limpo (sem ?calcular=1): senão cada recarga manda calcular e refaz a ordem que o teste mexeu.
   await page.goto(new URL(page.url()).pathname);
   await expect(page.getByText("3 no mapa")).toBeVisible();
 
   await expect(page.getByText(/Previsão:/)).toBeVisible();
   await expect(page.getByText(/Chega ~/).first()).toBeVisible();
+  await expect(page.locator("ol article .ml-card__address")).toHaveText(["Rua A, 1", "Rua B, 2", "Rua C, 3"]);
+  await expect(page.getByRole("button", { name: /^Calcular/ })).toHaveCount(0);
   await foto(page, "rota-com-previsao", proj);
 
   // Setas na alça de "Mover" trocam a ordem e o banco guarda.
@@ -109,12 +110,9 @@ test("monta a rota: marca os pontos, vê a previsão, muda a ordem e pede a melh
   await folha.getByRole("button", { name: /^Pronto/ }).click();
   await expect(page.getByText("Cliente Corrigido")).toBeVisible();
 
-  // Calcular rota (um botão só) responde e mantém as 3 paradas; a saída aparece na tela.
   await expect(page.getByText("Saio de")).toBeVisible();
-  await page.getByRole("button", { name: /^Calcular (rota|de novo)/ }).click(); // a conta automática pode já ter rodado
-  await expect(page.getByText(/Pronto: de|Pronto: a ordem já estava boa/)).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("ol article")).toHaveCount(3);
-  await foto(page, "rota-melhor-ordem", proj);
+  await foto(page, "rota-na-ordem", proj);
 
   // ---- Em rota (tela C) ----
   await page.getByRole("button", { name: "Começar a rota" }).click();

@@ -1,6 +1,6 @@
 # Minha Linha
 
-App web instalável (PWA), pensado para o celular, para motoristas de coleta e entrega: o motorista informa a lista do dia, o app organiza as paradas e conduz uma a uma, abrindo o Waze ou o Google Maps.
+App web instalável (PWA), pensado para o celular, para motoristas de coleta e entrega: o motorista informa a lista do dia, o app monta a rota na ordem da lista (a de carregamento do caminhão) e conduz uma a uma, abrindo o Waze ou o Google Maps.
 
 Em construção.
 

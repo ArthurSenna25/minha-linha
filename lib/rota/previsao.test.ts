@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { distanciaRetaKm } from "./distancia";
-import { minutosDoRelogio, otimizar, planejar, relogio, type ParadaPlano } from "./otimizar";
+import { minutosDoRelogio, planejar, relogio, type ParadaPlano } from "./previsao";
 
 // Pontos de exemplo numa linha reta leste→oeste (~0,01° ≈ 1 km); nada aqui é endereço real.
 const base = { lat: -21.68, lng: -49.75 };
@@ -13,7 +13,6 @@ const p = (id: string, km: number, x: Partial<ParadaPlano> = {}): ParadaPlano =>
   janelaAte: null,
   ...x,
 });
-const ids = (l: ParadaPlano[]) => l.map((x) => x.id).join("");
 
 describe("distância", () => {
   it("1° de latitude ≈ 111 km", () => {
@@ -37,40 +36,16 @@ describe("planejar (previsão de uma ordem)", () => {
     expect(tarde.previsoes[0].atrasoMin).toBe(10);
     expect(tarde.atrasadas).toBe(1);
   });
+  it("segue a ordem recebida mesmo com parada mais perta, prioridade ou horário no fim", () => {
+    const lista = [p("longe", 30), p("perto", 2), p("urgente", 15, { prioridade: true, janelaAte: 8 * 60 + 5 })];
+    const r = planejar(lista, base, 8 * 60);
+    expect(r.previsoes.map((x) => x.id)).toEqual(["longe", "perto", "urgente"]);
+    expect(r.atrasadas).toBe(1);
+  });
   it("sem base começa na primeira parada, sem volta", () => {
     const r = planejar([p("a", 5), p("b", 6)], null, 8 * 60);
     expect(r.previsoes[0].chegadaMin).toBe(8 * 60);
     expect(r.voltaMin).toBeNull();
-  });
-});
-
-describe("otimizar", () => {
-  it("põe em ordem de proximidade uma lista embaralhada", () => {
-    const r = otimizar([p("c", 30), p("a", 5), p("d", 40), p("b", 15)], base, 8 * 60);
-    expect(ids(r)).toBe("abcd");
-  });
-  it("prioritária vem primeiro mesmo sendo a mais longe", () => {
-    const r = otimizar([p("a", 5), p("b", 15), p("z", 40, { prioridade: true })], base, 8 * 60);
-    expect(r[0].id).toBe("z");
-  });
-  it("respeita o horário: coleta com limite cedo vai antes mesmo estando mais longe", () => {
-    const r = otimizar([p("perto", 2), p("longe", 20, { janelaAte: 8 * 60 + 40 })], base, 8 * 60);
-    expect(ids(r)).toBe("longeperto");
-  });
-  it("paradas já feitas ficam na frente, intactas", () => {
-    const feita = p("f", 30);
-    const r = otimizar([p("b", 15), p("a", 5)], { lat: feita.lat, lng: feita.lng }, 12 * 60, base, [feita]);
-    expect(r[0].id).toBe("f");
-    expect(r).toHaveLength(3);
-  });
-  it("nunca perde nem repete parada (60 paradas)", () => {
-    const muitas = Array.from({ length: 60 }, (_, i) => ({ ...p(`p${i}`, 0), lat: -21.6 - (i % 7) * 0.02, lng: -49.8 + ((i * 13) % 11) * 0.02 }));
-    const r = otimizar(muitas, base, 8 * 60);
-    expect(new Set(r.map((x) => x.id)).size).toBe(60);
-  });
-  it("lista vazia ou de 1 parada não quebra", () => {
-    expect(otimizar([], base, 0)).toEqual([]);
-    expect(ids(otimizar([p("a", 1)], base, 0))).toBe("a");
   });
 });
 
@@ -95,19 +70,5 @@ describe("planejar com trechos reais por estrada", () => {
     expect(plano.km).toBe(22);
     expect(plano.previsoes[0].chegadaMin).toBe(500);
     expect(plano.voltaMin).toBe(500 + 5 + 30);
-  });
-});
-
-describe("vizinha primeiro (caso do motorista)", () => {
-  // Coordenadas reais do Geoapify para a rua de saída, a vizinha (~0,6 km) e uma mais longe (~2,5 km).
-  const saida = { lat: -21.67033, lng: -49.7261 };
-  const vizinha: ParadaPlano = { id: "perto", lat: -21.67567, lng: -49.72631, prioridade: false, janelaDe: null, janelaAte: null };
-  const longe: ParadaPlano = { id: "longe", lat: -21.69221, lng: -49.72357, prioridade: false, janelaDe: null, janelaAte: null };
-  it("com volta à base, a vizinha da saída vem antes, venha a lista como vier", () => {
-    expect(ids(otimizar([longe, vizinha], saida, 8 * 60, saida))).toBe("pertolonge");
-    expect(ids(otimizar([vizinha, longe], saida, 8 * 60, saida))).toBe("pertolonge");
-  });
-  it("sem volta também", () => {
-    expect(ids(otimizar([longe, vizinha], saida, 8 * 60, null))).toBe("pertolonge");
   });
 });

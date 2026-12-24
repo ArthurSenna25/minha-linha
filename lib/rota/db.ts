@@ -1,14 +1,10 @@
 /**
- * Ordem da linha no banco. Toda função confere o dono. A ordem é do motorista:
- * otimizar só SUGERE e grava quando ele toca em "Melhor ordem".
+ * Ordem da linha no banco. Toda função confere o dono. A ordem é a da lista do
+ * motorista (ordem de carregamento, ADR-008): só muda quando ele mexe.
  */
 import { and, eq } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
-import { linha, parada, usuario } from "@/lib/db/schema";
-import { lerPontos } from "@/lib/linha/linha";
-import type { Ponto } from "./distancia";
-import { otimizar, planejar } from "./otimizar";
-import { paraPlano } from "./plano";
+import { linha, parada } from "@/lib/db/schema";
 
 /** Grava a ordem escolhida pelo motorista. `ids` precisa ser exatamente as paradas da linha. */
 export async function reordenarParadas(db: BancoPg, usuarioId: string, linhaId: string, ids: string[]): Promise<boolean> {
@@ -28,57 +24,3 @@ export async function reordenarParadas(db: BancoPg, usuarioId: string, linhaId: 
     return true;
   });
 }
-
-export interface ResumoOtimizacao {
-  /** Estimativas (linha reta × fator de rua): servem para comparar, não para prometer. */
-  kmAntes: number;
-  kmDepois: number;
-  semPonto: number;
-}
-
-/**
- * Reordena as paradas pendentes que têm ponto no mapa. As já feitas ficam na
- * frente; as sem ponto vão para o fim (o motorista marca no mapa e reotimiza).
- * `daqui` = onde o motorista está agora (senão: a última parada feita ou a base).
- */
-export async function otimizarLinha(
-  db: BancoPg,
-  usuarioId: string,
-  linhaId: string,
-  opc: { inicioMin: number; daqui?: Ponto },
-): Promise<ResumoOtimizacao | null> {
-  const todas = await lerPontos(db, usuarioId, linhaId);
-  if (!todas) return null;
-  const [u] = await db.select({ lat: usuario.baseLat, lng: usuario.baseLng }).from(usuario).where(eq(usuario.id, usuarioId));
-  const base: Ponto | null = u?.lat != null && u.lng != null ? { lat: u.lat, lng: u.lng } : null;
-
-  const feitas = todas.filter((p) => p.status !== "pendente");
-  const pendentes = todas.filter((p) => p.status === "pendente");
-  const fixas = paraPlano(feitas);
-  const alvo = paraPlano(pendentes);
-  const semPonto = pendentes.filter((p) => p.lat == null || p.lng == null);
-  const ultimaFeita = fixas.at(-1);
-  const origem = opc.daqui ?? (ultimaFeita ? { lat: ultimaFeita.lat, lng: ultimaFeita.lng } : base);
-
-  const antes = planejar([...fixas, ...alvo], base, opc.inicioMin, base);
-  const nova = otimizar(alvo, origem, opc.inicioMin, base, fixas);
-  const depois = planejar(nova, base, opc.inicioMin, base);
-
-  const ordemFinal = [...feitas.filter((p) => p.lat == null || p.lng == null).map((p) => p.id), ...nova.map((p) => p.id), ...semPonto.map((p) => p.id)];
-  // Feitas sem ponto (raro) ficam como estavam, antes das demais.
-  const ids = [...feitas.map((p) => p.id), ...ordemFinal.filter((id) => !feitas.some((f) => f.id === id))];
-  if (!(await reordenarParadas(db, usuarioId, linhaId, ids))) return null;
-
-  const [atual] = await db.select({ original: linha.kmOrdemOriginal }).from(linha).where(eq(linha.id, linhaId));
-  await db
-    .update(linha)
-    .set({
-      kmOrdemOriginal: atual?.original ?? antes.km,
-      minOrdemOriginal: antes.voltaMin != null ? antes.voltaMin - opc.inicioMin : null,
-      kmOtimizada: depois.km,
-      minOtimizada: depois.voltaMin != null ? depois.voltaMin - opc.inicioMin : null,
-    })
-    .where(eq(linha.id, linhaId));
-  return { kmAntes: antes.km, kmDepois: depois.km, semPonto: semPonto.length };
-}
-

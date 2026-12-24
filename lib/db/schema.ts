@@ -127,6 +127,7 @@ export const linha = pgTable(
     destinoLat: doublePrecision("destino_lat"),
     destinoLng: doublePrecision("destino_lng"),
     kmOrdemOriginal: doublePrecision("km_ordem_original"),
+    // km_* e min_* sem uso desde a ADR-008 (não há mais ordem otimizada); ficam para não exigir migração.
     kmOtimizada: doublePrecision("km_otimizada"),
     minOrdemOriginal: integer("min_ordem_original"),
     minOtimizada: integer("min_otimizada"),

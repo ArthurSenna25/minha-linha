@@ -83,8 +83,8 @@ test("cola a lista, confere, completa, tira e desfaz, salva e reabre", async ({ 
   await page.getByRole("button", { name: "Desfazer" }).click();
   await expect(page.getByText("3 paradas")).toBeVisible();
 
-  await page.getByRole("button", { name: "Salvar e calcular a rota" }).click();
-  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}(\?salva=1(&calcular=1)?)?$/);
+  await page.getByRole("button", { name: "Salvar e montar a rota" }).click();
+  await expect(page).toHaveURL(/\/linha\/[0-9a-f-]{36}(\?salva=1)?$/);
   await expect(page.getByText("Linha salva.", { exact: false }).first()).toBeVisible();
   await foto(page, "linha-salva", proj);
 

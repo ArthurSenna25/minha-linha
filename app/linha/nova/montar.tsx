@@ -89,8 +89,8 @@ export function MontarLinha() {
         <p className="text-corpo text-ink-muted">
           {etapa.k === "escolher" && "Como veio a lista de hoje?"}
           {etapa.k === "colar" && "Cole a mensagem ou digite a lista."}
-          {etapa.k === "gravar" && "Grave a lista falando."}
-          {etapa.k === "foto" && `Prints da galeria ou foto do papel: até ${MAX_FOTOS} de uma vez.`}
+          {etapa.k === "gravar" && "Grave a lista falando, na ordem de entrega."}
+          {etapa.k === "foto" && `Prints da galeria ou foto do papel: até ${MAX_FOTOS} de uma vez, na ordem da lista.`}
         </p>
       </header>
 

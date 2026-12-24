@@ -79,6 +79,7 @@ errado passa verde); corrigir no mapa persiste; contador diário funcionando.
 ```
 
 ## F5 · Otimização (1–2 sessões)
+> **Cancelada em 24/12/2026 (ADR-008):** a ordem é a da lista (carregamento do caminhão). Não executar este prompt.
 ```
 FASE: F5 Montar a linha.
 FAÇA: lib/rota/otimizar.ts (interface da ADR-007: otimizar(paradas, origem,

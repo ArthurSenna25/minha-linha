@@ -62,3 +62,12 @@ Data: 09/12/2026 · Status: aceita (decisão do dono) · substitui ADR-002 e ADR
 **Consequências:** nenhum cartão em lugar nenhum; nossa trava de uso passa a ser o **contador diário no banco** (parar bem abaixo de 3.000 créditos e cair no modo manual), porque a trava do fornecedor é só um aviso; atribuição visível no mapa e na tela de endereço; cobertura de número de casa depende do OpenStreetMap (mais fraca que a do Google no interior) → pin arrastável e agenda de endereços confirmados ganham importância. A regra antiga "resultado Google só com mapa Google" deixa de existir. Os links "Abrir no Waze / Google Maps" por coordenada continuam (são links públicos, sem chave e sem custo).
 **[hipótese]** a confirmar nos termos do Geoapify antes do piloto com colegas: se é permitido guardar coordenadas no nosso banco (agenda de endereços) e se o plano Free aceita uso comercial.
 **Gatilho para revisitar:** spike com < 90% de acerto nos 30 endereços reais; uso passar de ~2.000 créditos/dia; Geoapify mudar o plano Free ou pedir cartão.
+
+# ADR-008 · A ordem é a da lista (ordem de carregamento); sem otimização de rota
+Data: 24/12/2026 · Status: aceita (decisão do dono) · substitui a parte de ordenação das ADR-003 e ADR-007
+**Contexto:** o motorista-piloto e os colegas recebem a lista (papel ou app da transportadora) já na ordem das entregas, que é a ordem em que o caminhão foi carregado. Seguindo a "melhor ordem" calculada pelo app, ele perdia muito tempo procurando o volume no caminhão.
+**Alternativas:** 1) Seguir sempre a ordem informada 2) Manter a otimização como botão opcional 3) Otimizar respeitando blocos de carregamento
+**Critérios:** tempo real de trabalho (não só km), simplicidade, não induzir erro.
+**Decisão:** 1. A linha fica na ordem do print, das fotos, do áudio ou do texto. O app só acha os endereços, desenha o caminho, estima horários e conduz parada a parada nessa ordem. O `otimizar()` (vizinho mais próximo + 2-opt) e os botões que o chamavam foram removidos. O motorista continua podendo arrastar, pular, "Ir agora" e "Deixar para o fim".
+**Consequências:** horário combinado e prioridade não mudam a ordem, só aparecem como etiqueta e aviso de atraso; a ordem das fotos passa a importar (a tela numera e deixa trocar); o tempo pela estrada é pedido sozinho ao abrir a linha (1 crédito a cada 10 pontos, na trava do dia); as colunas `linha.km_*` e `linha.min_*` ficam sem uso (sem migração).
+**Gatilho para revisitar:** o motorista pedir sugestão de ordem para uma parte da linha que não depende do carregamento (ex.: só coletas).

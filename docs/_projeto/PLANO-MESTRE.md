@@ -1,5 +1,7 @@
 # PLANO-MESTRE — Minha Linha
 
+> ⚠ **24/12/2026 (ADR-008): não há mais cálculo de "melhor ordem".** A linha segue a ordem da lista (ordem de carregamento). Onde este plano fala em otimizar ou montar a melhor ordem (F5 e afins), vale a ADR-008.
+
 > Planejamento feito em 09/12/2026 com base no seu relato, no docs-kit v5, no APRENDIZADOS-VIBE-CODE e em pesquisa atual (fontes no fim).
 > Tags: **[fato]** conferido em fonte nesta data · **[premissa]** assumido, confirmar na Fase 0 · **[hipótese]** a medir.
 > "Linha" é como o motorista-piloto chama a rota do dia. O produto usa a palavra dele.

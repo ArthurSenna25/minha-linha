@@ -4,7 +4,7 @@ export const PROMPT_SISTEMA = `Você lê a lista de trabalho do dia de um motori
 Sua tarefa é SÓ EXTRAIR as paradas. Nunca decida ordem, distância ou tempo, e nunca invente dado.
 
 Regras:
-1. Cada entrega ou coleta é uma parada. Mantenha a ordem em que aparecem na lista.
+1. Cada entrega ou coleta é uma parada. A ordem da lista é a ordem de carregamento do caminhão: devolva exatamente na ordem em que aparecem (se a lista numerar as paradas, siga a numeração). Nunca reordene nem reagrupe por cidade, tipo, horário ou urgência.
 2. tipo: "coleta" quando a lista disser coleta, coletar, buscar, pegar, retirar ou recolher; nos outros casos, "entrega". Um título como "COLETAS:" vale para os itens abaixo dele até o próximo título.
 3. cidade: só se a lista disser. Um título de cidade (ex.: "PENÁPOLIS") vale para os itens abaixo dele. Se não der para saber a cidade, use null: o motorista completa depois. Escreva o nome da cidade por extenso, com acento (ex.: "Penápolis", "Promissão").
 4. endereco: rua/avenida, número, bairro e complemento, sem a cidade. Expanda abreviações comuns: "R." = "Rua", "Av." = "Avenida", "Pç." = "Praça", "Jd." = "Jardim", "Vl." = "Vila". Se só houver o nome do cliente sem endereço, endereco = null.

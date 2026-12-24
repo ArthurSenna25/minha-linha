@@ -102,7 +102,7 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
     }
     localStorage.removeItem(chaveLocal);
     setMexeu(false);
-    router.replace(`/linha/${r.linhaId}?salva=1&calcular=1`);
+    router.replace(`/linha/${r.linhaId}?salva=1`);
   }
 
   const coletas = itens.filter((p) => p.tipo === "coleta").length;
@@ -118,6 +118,7 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
           {itens.length - coletas} {itens.length - coletas === 1 ? "entrega" : "entregas"} · {coletas}{" "}
           {coletas === 1 ? "coleta" : "coletas"}
         </p>
+        <p className="text-apoio text-ink-muted">A rota segue a ordem desta lista: a ordem de carregamento.</p>
         {completar > 0 ? (
           <p className="ml-tag ml-tag--duvidosa">
             <Icon name="question" size={20} />
@@ -198,7 +199,7 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
             </p>
           ) : null}
           <Button icon="check" loading={salvando} loadingLabel="Salvando…" disabled={itens.length === 0} onClick={salvar}>
-            Salvar e calcular a rota
+            Salvar e montar a rota
           </Button>
         </div>
       </div>

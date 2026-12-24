@@ -8,9 +8,9 @@ import { Mapa, type Pino } from "@/components/mapa/mapa";
 import type { ParadaRota } from "@/lib/linha/linha";
 import { aplicarMarcas, assinarMarcas, juntarMarca, lerCru, lerMarcas, tirarPrimeiraMarca } from "@/lib/rota/fila-local";
 import { linkNavegacao, NOME_APP, type AppNavegacao } from "@/lib/rota/navegar";
-import { planejar, relogio } from "@/lib/rota/otimizar";
+import { planejar, relogio } from "@/lib/rota/previsao";
 import { paraPlano, trajetoDoDia } from "@/lib/rota/plano";
-import { marcarAcao, otimizarAcao, reordenarAcao } from "../acoes";
+import { marcarAcao, reordenarAcao } from "../acoes";
 import { useAoVoltar } from "../ao-voltar";
 import { FecharDia } from "../fechar-dia";
 
@@ -139,20 +139,6 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
     if (await mudarOrdem([...semEla.slice(0, onde), p.id, ...semEla.slice(onde)])) setDesfazer({ texto: `Agora: ${nome(p)}.`, ordem: antes });
   }
 
-  async function refazerDaqui() {
-    setOcupado(true);
-    setAviso("Procurando você no mapa…");
-    const daqui = await new Promise<{ lat: number; lng: number } | undefined>((ok) =>
-      navigator.geolocation
-        ? navigator.geolocation.getCurrentPosition((x) => ok({ lat: x.coords.latitude, lng: x.coords.longitude }), () => ok(undefined), { timeout: 8000, maximumAge: 60000 })
-        : ok(undefined),
-    );
-    const r = await otimizarAcao({ linhaId, inicioMin: minutosAgoraBrasilia(), ...(daqui ? { daqui } : {}) }).catch(() => ({ ok: false as const, erro: "Sem conexão agora. A ordem atual continua." }));
-    setOcupado(false);
-    setAviso(r.ok ? (daqui ? "Pronto: o que falta ficou na ordem do caminho mais curto, a partir de onde você está." : "Pronto: o que falta ficou na ordem do caminho mais curto, a partir da última parada feita.") : r.erro);
-    if (r.ok) router.refresh();
-  }
-
   // Previsão do que falta, a partir de agora.
   const ultimaFeita = [...concluidas].reverse().find((p) => p.lat != null && p.lng != null);
   const origem = ultimaFeita ? { lat: ultimaFeita.lat!, lng: ultimaFeita.lng! } : base;
@@ -265,11 +251,6 @@ export function EmRota({ linhaId, paradas: doServidor, base, app }: Props) {
           <p role="status" className="ml-tag ml-tag--duvidosa">
             {aviso}
           </p>
-        ) : null}
-        {pendentes.length > 2 ? (
-          <Button variant="text" className="self-center" disabled={ocupado} onClick={() => void refazerDaqui()}>
-            Arrumar o que falta pelo caminho mais curto
-          </Button>
         ) : null}
       </div>
 

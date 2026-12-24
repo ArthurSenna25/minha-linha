@@ -10,7 +10,7 @@ interface Props {
   onSalvou: () => void;
 }
 
-/** "Saio de": a rota começa e termina aqui. Sem saída não dá para calcular, então já abre pedindo. */
+/** "Saio de": a rota começa e termina aqui. Sem saída não há tempos nem caminho desde a base, então já abre pedindo. */
 export function Saida({ atual, onSalvou }: Props) {
   const [aberto, setAberto] = useState(!atual);
   const [endereco, setEndereco] = useState("");
