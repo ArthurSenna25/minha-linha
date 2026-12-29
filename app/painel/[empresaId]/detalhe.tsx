@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState, type HTMLInputTypeAttribute } from "react";
 import { Icon } from "@/components/ui";
 import type { LinhaPainel, ParadaPainel } from "@/lib/painel/regras";
-import { textoDoHorario } from "@/lib/painel/regras";
+import { textoDoDestino, textoDoHorario } from "@/lib/painel/regras";
 import { lerVolumes } from "@/lib/linha/carga";
-import { EscolherMotorista, Situacao, Tipo, TIPO, type Outro } from "./linha";
+import { Antes, EscolherMotorista, Situacao, Tipo, TIPO, Vez, type Outro } from "./linha";
 
 /** Campo que só grava ao sair dele (ou no Enter): digitar não dispara uma gravação por letra. */
 export function Campo({ rotulo, valor, onGravar, max, tipo = "text", dica, lista }: { rotulo: string; valor: string; onGravar: (v: string) => void; max?: number; tipo?: HTMLInputTypeAttribute; dica?: string; lista?: string }) {
@@ -48,6 +48,7 @@ export function EscolherTipo({ tipo, onTipo }: { tipo: ParadaPainel["tipo"]; onT
 }
 
 interface Props {
+  hoje: string;
   linha: LinhaPainel | null;
   paradas: ParadaPainel[];
   /** Posição da parada aberta; -1 = nenhuma (mostra o resumo, que só cabe na tela grande). */
@@ -62,7 +63,7 @@ interface Props {
 }
 
 /** Uma parada aberta: folha no celular, gaveta no tablet e no notebook, coluna fixa no PC. */
-export function Detalhe({ linha, paradas, i, editavel, outros, onFechar, onMudar, onMover, onPassar, onTirar }: Props) {
+export function Detalhe({ hoje, linha, paradas, i, editavel, outros, onFechar, onMudar, onMover, onPassar, onTirar }: Props) {
   const p = paradas[i];
   const caixa = useRef<HTMLElement>(null);
   const id = p?.id;
@@ -97,6 +98,12 @@ export function Detalhe({ linha, paradas, i, editavel, outros, onFechar, onMudar
             Fechar
           </button>
         </div>
+        {p.antes.length ? (
+          <div className="pn-faixa">
+            <Vez p={p} />
+            <Antes p={p} hoje={hoje} />
+          </div>
+        ) : null}
         {editavel ? (
           <>
             <EscolherTipo tipo={p.tipo} onTipo={(tipo) => mudar({ tipo })} />
@@ -147,6 +154,7 @@ export function Detalhe({ linha, paradas, i, editavel, outros, onFechar, onMudar
                   ["Recado", p.observacao],
                   ["Enviada às", linha?.enviadaAs],
                   ["Marcada às", p.marcadaAs],
+                  ["Para onde vai", textoDoDestino(p, hoje)],
                 ] as const
               )
                 .filter(([, v]) => v)

@@ -32,6 +32,7 @@ Atenção: o plano grátis **pausa o projeto depois de cerca de 7 dias sem uso**
 `BETTER_AUTH_SECRET` (gerado localmente), `BETTER_AUTH_URL` = URL `https://<projeto>.vercel.app`.
 
 ## 6. GitHub + Vercel (grátis)
+`CRON_SECRET` (texto aleatório, só na Vercel): a Vercel manda esse segredo na limpeza diária (`/api/faxina`). Sem ele a rota fica fechada e a limpeza só roda quando alguém entra no app.
 Repo **público** (decisão de 09/12/2026): só docs genéricos, nunca dados reais; Secret scanning e Push protection ligados. `.gitignore` com `.env*` e `.claude/settings.local.json` antes do 1º commit. Vercel Hobby (uso pessoal, sem receita), **sem domínio próprio** nesta fase. 2FA em GitHub, Vercel, Supabase, Geoapify (se oferecer) e Google.
 
 ## 7. No celular do motorista-piloto

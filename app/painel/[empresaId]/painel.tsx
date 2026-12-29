@@ -3,19 +3,20 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { acrescentarParadasAcao, enviarLinhaAcao, lerDiaAcao, salvarRascunhosAcao, trazerDeVoltaAcao } from "@/app/painel/acoes";
+import { acrescentarParadasAcao, darBaixaAcao, enviarLinhaAcao, lerDiaAcao, lerFimAcao, resolverAcao, salvarRascunhosAcao, trazerDeVoltaAcao, voltarAtrasAcao } from "@/app/painel/acoes";
 import { Icon } from "@/components/ui";
 import { dataPorExtenso } from "@/lib/linha/data";
 import { LojaDoPainel, type Estado } from "@/lib/painel/loja";
-import { diasDoPainel, hojeEmBrasilia, plural, podeMontarNoDia, type DiaPainel, type ParadaPainel } from "@/lib/painel/regras";
+import { diasDoPainel, hojeEmBrasilia, plural, podeMontarNoDia, podeResolverNoDia, type DiaPainel, type ParadaPainel, type Pendencias } from "@/lib/painel/regras";
 import { Adicionar } from "./adicionar";
 import { Detalhe } from "./detalhe";
+import { abertas, BASE, Fim, MotoristasDoFim } from "./fim";
 import { Linha } from "./linha";
 import { Motoristas } from "./motoristas";
 
 const ATUALIZAR_MS = 60_000;
 const AVISO_MS = 8000;
-const servidor = { ler: lerDiaAcao, salvar: salvarRascunhosAcao, enviar: enviarLinhaAcao, trazer: trazerDeVoltaAcao, acrescentar: acrescentarParadasAcao };
+const servidor = { ler: lerDiaAcao, salvar: salvarRascunhosAcao, enviar: enviarLinhaAcao, trazer: trazerDeVoltaAcao, acrescentar: acrescentarParadasAcao, lerFim: lerFimAcao, resolver: resolverAcao, voltarAtras: voltarAtrasAcao, baixar: darBaixaAcao };
 
 /** O dia e o motorista abertos moram no endereço: o "voltar" do celular funciona e dá para mandar o link. */
 function irPara(q: URLSearchParams, mudar: Record<string, string | null>, novo: boolean) {
@@ -29,17 +30,23 @@ function irPara(q: URLSearchParams, mudar: Record<string, string | null>, novo: 
   else window.history.replaceState(null, "", url);
 }
 
-export function Painel({ empresa, inicial, hojeInicial }: { empresa: { id: string; nome: string }; inicial: DiaPainel; hojeInicial: string }) {
-  const [loja] = useState(() => new LojaDoPainel(empresa.id, inicial, servidor));
+export function Painel({ empresa, inicial, pendencias, hojeInicial }: { empresa: { id: string; nome: string }; inicial: DiaPainel; pendencias: Pendencias; hojeInicial: string }) {
+  const [loja] = useState(() => new LojaDoPainel(empresa.id, inicial, servidor, pendencias));
   const e: Estado = useSyncExternalStore(loja.assinar, loja.ver, loja.ver);
   const [hoje, setHoje] = useState(hojeInicial);
   const q = useSearchParams();
   const dias = useMemo(() => diasDoPainel(hoje), [hoje]);
   const pedido = q.get("dia");
-  const data = pedido && (e.dias[pedido] || dias.some((d) => d.data === pedido)) ? pedido : hoje;
+  const fim = q.get("v") === "fim";
+  const data = fim ? (pedido && podeResolverNoDia(pedido, hoje) ? pedido : hoje) : pedido && (e.dias[pedido] || dias.some((d) => d.data === pedido)) ? pedido : hoje;
   const motoristas = useMemo(() => LojaDoPainel.dia(e, data), [e, data]);
   const m = q.get("m");
-  const atual = motoristas?.find((x) => x.id === m) ?? motoristas?.[0] ?? null;
+  // No fim do dia só aparece quem recebeu linha.
+  const comLinha = useMemo(() => motoristas?.filter((x) => x.linha?.enviadaAs) ?? null, [motoristas]);
+  const naTela = fim ? comLinha : motoristas;
+  const naBase = fim && m === BASE;
+  const atual = naBase ? null : (naTela?.find((x) => x.id === m) ?? naTela?.[0] ?? null);
+  const contador = e.pendencias.atrasadas.reduce((a, d) => a + d.n, 0) + (e.dias[hoje]?.motoristas ?? []).reduce((a, x) => a + (x.linha?.status === "encerrada" ? abertas(x.linha) : 0), 0);
   const pode = podeMontarNoDia(data, hoje);
 
   const [aberta, setAberta] = useState<string | null>(null);
@@ -57,8 +64,8 @@ export function Painel({ empresa, inicial, hojeInicial }: { empresa: { id: strin
   // Dia que ainda não foi aberto: busca. O que já está na tela continua valendo enquanto isso.
   const falta = !motoristas;
   useEffect(() => {
-    if (falta) void loja.atualizar(data).then((ok) => setNaoAbriu(!ok));
-  }, [loja, data, falta]);
+    if (falta) void loja.atualizar(data, fim).then((ok) => setNaoAbriu(!ok));
+  }, [loja, data, falta, fim]);
 
   // Acompanha os motoristas: ao voltar para a aba e a cada minuto com ela à vista.
   useEffect(() => {
@@ -66,7 +73,7 @@ export function Painel({ empresa, inicial, hojeInicial }: { empresa: { id: strin
       // Lista trocada no meio de um arrasto poria a parada no lugar errado.
       if (document.visibilityState !== "visible" || document.querySelector("[data-arrastando]")) return;
       setHoje(hojeEmBrasilia());
-      void loja.atualizar(data);
+      void loja.atualizar(data, fim);
     };
     const t = setInterval(ver, ATUALIZAR_MS);
     const comSinal = () => void loja.gravar();
@@ -77,11 +84,11 @@ export function Painel({ empresa, inicial, hojeInicial }: { empresa: { id: strin
       document.removeEventListener("visibilitychange", ver);
       window.removeEventListener("online", comSinal);
     };
-  }, [loja, data]);
+  }, [loja, data, fim]);
 
   // Fechar a aba com algo por gravar: o navegador pergunta antes.
   useEffect(() => {
-    const sair = (ev: BeforeUnloadEvent) => loja.pendente && ev.preventDefault();
+    const sair = (ev: BeforeUnloadEvent) => loja.porGravar && ev.preventDefault();
     window.addEventListener("beforeunload", sair);
     return () => {
       window.removeEventListener("beforeunload", sair);
@@ -138,11 +145,28 @@ export function Painel({ empresa, inicial, hojeInicial }: { empresa: { id: strin
     return loja.acrescentar(data, atual.id, novas);
   }
 
+  function trocarTela(paraFim: boolean) {
+    if (paraFim === fim) return;
+    largar();
+    // Cada tela tem os seus dias: a outra abre em hoje.
+    irPara(q, { v: paraFim ? "fim" : null, dia: null, m: m === BASE ? null : m }, false);
+    if (e.dias[hoje]) void loja.atualizar(hoje, paraFim);
+  }
+  const abrirMotorista = (id: string) => {
+    if (id !== atual?.id) largar();
+    irPara(q, { m: id }, !m);
+  };
+  const abrirDia = (d: string) => {
+    largar();
+    irPara(q, { dia: d === hoje ? null : d, ...(naBase ? { m: null } : {}) }, false);
+    if (fim && e.dias[d]) void loja.atualizar(d, true);
+  };
+
   // Quem pode receber paradas desta linha: rascunho de quem ainda é da empresa.
   const outros = (motoristas ?? []).filter((x) => x.id !== atual?.id && x.ativo).map((x) => ({ id: x.id, nome: x.nome, pode: !x.linha?.enviadaAs }));
 
   return (
-    <div className="pn" data-vista={m && atual ? "linha" : "lista"}>
+    <div className="pn" data-tela={fim ? "fim" : undefined} data-vista={m && (atual || naBase) ? "linha" : "lista"}>
       <header className="pn-cab">
         <button type="button" className="pn-cab__volta" onClick={() => { largar(); irPara(q, { m: null }, false); }}>
           <Icon name="voltar" size={20} />
@@ -155,6 +179,20 @@ export function Painel({ empresa, inicial, hojeInicial }: { empresa: { id: strin
         <p className="pn-cab__estado" role="status" data-ruim={e.semSinal || undefined}>
           {e.semSinal ? "Ainda não salvo. Tentando de novo…" : e.gravando ? "Salvando…" : ""}
         </p>
+        <div className="pn-abas" role="group" aria-label="Painel">
+          <button type="button" aria-pressed={!fim} onClick={() => trocarTela(false)}>
+            Linhas
+          </button>
+          <button type="button" aria-pressed={fim} onClick={() => trocarTela(true)}>
+            Fim do dia
+            {contador ? (
+              <span className="pn-conta">
+                {contador}
+                <span className="sr-only"> para resolver</span>
+              </span>
+            ) : null}
+          </button>
+        </div>
         <nav className="pn-cab__nav" aria-label="Outras telas">
           <Link href={`/pessoas/${empresa.id}`}>Pessoas</Link>
           <Link href="/inicio">Início</Link>
@@ -162,22 +200,14 @@ export function Painel({ empresa, inicial, hojeInicial }: { empresa: { id: strin
       </header>
 
       <div className="pn-meio">
-        <Motoristas
-          empresaId={empresa.id}
-          dias={dias}
-          data={data}
-          motoristas={motoristas}
-          atual={atual?.id ?? null}
-          onDia={(d) => {
-            largar();
-            irPara(q, { dia: d === hoje ? null : d }, false);
-          }}
-          onMotorista={(id) => {
-            if (id !== atual?.id) largar();
-            irPara(q, { m: id }, !m);
-          }}
-        />
-        {atual ? (
+        {fim ? (
+          <MotoristasDoFim hoje={hoje} data={data} motoristas={comLinha} pendencias={e.pendencias} atual={naBase ? BASE : (atual?.id ?? null)} onDia={abrirDia} onMotorista={abrirMotorista} />
+        ) : (
+          <Motoristas empresaId={empresa.id} dias={dias} data={data} motoristas={motoristas} atual={atual?.id ?? null} onDia={abrirDia} onMotorista={abrirMotorista} />
+        )}
+        {fim && motoristas ? (
+          <Fim key={`${data}|${naBase ? BASE : (atual?.id ?? "")}`} loja={loja} hoje={hoje} data={data} motorista={atual} base={naBase ? e.pendencias.base : null} colegas={motoristas.filter((x) => x.ativo)} ocupado={e.ocupado} />
+        ) : atual ? (
           <>
             <Linha
               key={`${data}|${atual.id}`}
@@ -216,6 +246,7 @@ export function Painel({ empresa, inicial, hojeInicial }: { empresa: { id: strin
             />
             <Detalhe
               key={iAberta < 0 ? "resumo" : paradas[iAberta].id}
+              hoje={hoje}
               linha={atual.linha}
               paradas={paradas}
               i={iAberta}
@@ -235,7 +266,7 @@ export function Painel({ empresa, inicial, hojeInicial }: { empresa: { id: strin
                 <>
                   <h2>Não deu para abrir este dia</h2>
                   <p>Veja o sinal e tente de novo.</p>
-                  <button type="button" className="pn-b" onClick={() => void loja.atualizar(data).then((ok) => setNaoAbriu(!ok))}>
+                  <button type="button" className="pn-b" onClick={() => void loja.atualizar(data, fim).then((ok) => setNaoAbriu(!ok))}>
                     Tentar de novo
                   </button>
                 </>

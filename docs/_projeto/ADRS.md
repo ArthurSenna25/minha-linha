@@ -121,3 +121,16 @@ Data: 24/12/2026 · Status: aceita
 **Privacidade:** a cópia tem nome e endereço de cliente, como o rascunho que já existia. Ela sai na próxima vez que o app abre: um celular sem rede, ou em que ninguém abre mais o app, continua com ela até lá.
 **Consequências:** sem sinal dá para ver, navegar e marcar, mas não fechar o dia nem mudar a lista. O mapa não aparece nessa tela.
 **Gatilho para revisitar:** celular compartilhado entre motoristas no mesmo turno, ou pedido para montar linha sem sinal.
+
+# ADR-014 · Serviço da empresa separado da tentativa do motorista
+Data: 29/12/2026 · Status: aceita (pedida pelo dono)
+**Contexto:** no fim do dia sobra parada sem fazer. Ela precisa ir para outro dia ou outro motorista, ficar na base ou voltar para o remetente, e quem olha precisa ver tudo o que já aconteceu com ela.
+**Alternativas:** 1) Uma tabela `servico`, da empresa, e cada `parada` virar uma tentativa dela 2) Mudar a parada de linha 3) Copiar a parada e anotar de onde veio
+**Critérios:** o dia do motorista que já passou não muda, a mesma pendência nunca vai para duas linhas, menos dado de cliente repetido, custo zero.
+**Decisão:** 1. `servico` é fino: empresa, destino (base ou remetente) e baixa. Endereço e cliente continuam só na parada. Ele nasce sozinho quando a linha é enviada, com o mesmo id da primeira parada, e as linhas próprias do motorista não têm serviço. Realocar cria a próxima tentativa no fim da linha escolhida; a situação sai sempre da última tentativa.
+**Baixa:** é uma marca de "já lancei no sistema da empresa". O app não escreve em sistema nenhum.
+**Ameaças pensadas:** duas pessoas resolvendo a mesma parada (trava no serviço, a segunda recebe "mudou"); motorista marcar como feita depois de realocada (vale a marca, e o painel avisa que ela também está em outra linha); número de tentativa, autor ou data inventados pelo app (quem escreve é o banco); serviço de uma empresa na linha de outra (gatilho); planilha com texto que vira fórmula (apóstrofo na frente).
+**Privacidade:** a linha da empresa, com paradas e eventos, é apagada de vez depois de 90 dias. Linha própria do motorista não entra nessa limpeza. Resultados de meses anteriores, se o painel do dono precisar, têm que ser guardados em número, sem cliente.
+**Limpeza e banco ativo:** `/api/faxina` roda uma vez por dia (cron da Vercel, grátis), só com o `CRON_SECRET`, e também a cada login. Usar o banco todo dia ajuda o Supabase grátis a não pausar; o Supabase não garante isso.
+**Consequências:** as consultas do serviço perguntam o papel uma vez, não por linha; sem isso, 90 dias de dados levavam mais de 10 segundos.
+**Gatilho para revisitar:** a empresa pedir integração com o sistema dela, comprovante de entrega ou prazo de guarda diferente.

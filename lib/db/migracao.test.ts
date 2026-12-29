@@ -17,6 +17,7 @@ const TABELAS = [
   "linha",
   "link_acesso",
   "parada",
+  "servico",
   "sessao",
   "uso_api",
   "usuario",
@@ -47,8 +48,9 @@ describe("migração do banco (Postgres local, PGlite)", () => {
     expect(t.every((x) => x.rls)).toBe(true);
     // Toda política é só para app_web; as tabelas do login continuam sem nenhuma.
     const politicas = await pg.query<{ t: string; r: string }>(`select distinct tablename t, array_to_string(roles, ',') r from pg_policies where schemaname = 'public' order by 1`);
-    expect(politicas.rows).toEqual(["empresa", "endereco_salvo", "evento", "evento_seguranca", "geo_cache", "linha", "link_acesso", "parada", "uso_api", "usuario", "vinculo"].map((x) => ({ t: x, r: "app_web" })));
+    expect(politicas.rows).toEqual(["empresa", "endereco_salvo", "evento", "evento_seguranca", "geo_cache", "linha", "link_acesso", "parada", "servico", "uso_api", "usuario", "vinculo"].map((x) => ({ t: x, r: "app_web" })));
 
+    await desfazer(pg, "0009_fim_do_dia.down.sql");
     await desfazer(pg, "0008_volumes_e_lugar.down.sql");
     await desfazer(pg, "0007_linha_enviada.down.sql");
     await desfazer(pg, "0006_empresas_e_papeis.down.sql");

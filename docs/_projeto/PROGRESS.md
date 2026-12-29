@@ -1,6 +1,6 @@
 # PROGRESS — Minha Linha (manter ≤ 40 linhas; o Claude lê só isto ao retomar)
 
-**Nível:** N4 + IA (ADR-011) · **Fase atual:** piloto (ajustes do motorista) · **Atualizado:** 24/12/2026
+**Nível:** N4 + IA (ADR-011) · **Fase atual:** piloto (ajustes do motorista) · **Atualizado:** 29/12/2026
 
 ## Feito
 - Planejamento: PLANO-MESTRE, PRODUCT, ADRS, UX-E-USABILIDADE, prompts.
@@ -201,7 +201,6 @@
 - Lição (teste): a barra fixa de baixo pode cobrir a alça de arrastar; o teste espera a alça ficar livre.
 - Verificado: Vitest, build, e2e (Chromium 360/390), telas em 5 larguras. Leitura do dia com 30 motoristas e 1.500 paradas: 45 ms em Postgres 16 local.
 - NÃO verificado: aparelho real, WebKit, tempo de salvar em Postgres, lista de verdade da empresa (o formato é suposto; arquivo do Excel precisa ser copiado e colado ou salvo como CSV).
-- Falta (fase 4): fim do dia do despachante (relatório por motorista, realocar pendência, dar baixa) e a limpeza dos dados da empresa depois de 90 dias.
 
 ## Linha sem sinal, volumes e lugar no caminhão (24/12) — ADR-013
 - **Sem sinal:** recarregar ou abrir o app sem rede mostra a linha do dia guardada no celular (`/sem-sinal`), com navegação, Feita, Não deu e Volto mais tarde. Quando o sinal volta, a linha de verdade abre sozinha e envia as marcas. Substitui o item de Backlog do PR 6.
@@ -210,6 +209,16 @@
 - Se o Gemini recusar o esquema novo (400), a leitura tenta de novo sem os dois campos e deixa log.
 - Verificado: lint, tipos, Vitest, build, 70 e2e (Chromium 360/390, com a rede cortada de verdade no teste), site mudo simulado (abre a cópia em 10 s).
 - NÃO verificado: celular real, WebKit/iPhone, leitura real do Gemini com volumes e lugar, tempo de salvar no banco de produção.
+
+## Fim do dia do despachante (29/12) — ADR-014, fase 4 do painel
+- `/painel/[empresa]?v=fim`: por motorista, feitas, não feitas e sem marcar; cada pendência vai para um dia e um motorista, fica na base ou volta ao remetente (na coleta: deixar para depois ou cancelar). "Mudar" desfaz enquanto a outra linha não foi enviada.
+- Dar baixa (marca nossa, não mexe no sistema da empresa), planilha CSV do dia, "Na base" e aviso de dias que ficaram para trás. A história das tentativas aparece na parada.
+- Hoje só pede destino depois que o motorista fecha o dia (ou com "Resolver mesmo assim"). Dá para abrir até 90 dias atrás.
+- Migração 0009: tabela `servico`, `parada.servico_id` e `tentativa`, gatilhos, `privado.pendencias` e `privado.limpar_dados_da_empresa`. Aplicar ANTES de publicar o app; para desfazer, voltar o app antes do SQL.
+- `/api/faxina` todo dia às 3h30 (cron da Vercel, precisa do `CRON_SECRET` na Vercel): apaga dados vencidos e mantém o banco em uso.
+- Lição: política do banco que chama função por linha não aguenta tabela grande. Medido em Postgres 16 local, 30 motoristas e 135 mil paradas: pendências 11 s → 0,06 s; leitura do dia cheio 0,11 s; realocar e dar baixa abaixo de 0,05 s.
+- Verificado: lint, tipos, Vitest, build, 35 e2e (Chromium 390) e o painel também em 360; telas em celular, tablet e PC.
+- NÃO verificado: aparelho real, WebKit, planilha aberta no Excel, e se o toque diário basta para o Supabase não pausar.
 
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
@@ -232,6 +241,6 @@
 ## Mudanças de escopo aprovadas
 - —
 ## Backlog
-- Painel do gestor · janelas de horário (Route Planner do Geoapify ou VROOM) · foto do canhoto · comando de voz "próxima" · app nativo/geofence · multi-empresa.
+- Linhas próprias de quem parou de abrir o app continuam no banco (a limpeza de 90 dias é só da empresa) · Painel do gestor · janelas de horário (Route Planner do Geoapify ou VROOM) · foto do canhoto · comando de voz "próxima" · app nativo/geofence · multi-empresa.
 ## Consumo
 - —

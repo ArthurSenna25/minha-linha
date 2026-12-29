@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, ne, notInArray, or } from "drizzle-orm";
 import { criarEmpresa } from "@/lib/acesso/acesso";
 import type { Papel } from "@/lib/acesso/regras";
 import type { BancoPg } from "@/lib/db";
-import { empresa, eventoSeguranca, linha, linkAcesso, usuario, vinculo } from "@/lib/db/schema";
+import { empresa, eventoSeguranca, linha, linkAcesso, servico, usuario, vinculo } from "@/lib/db/schema";
 import type { Auth } from "./config";
 import { criarAdministrador, criarConta } from "./conta";
 
@@ -71,6 +71,7 @@ export async function apagarContasDeTeste(db: BancoPg) {
     if (empresas.length) {
       await tx.delete(eventoSeguranca).where(inArray(eventoSeguranca.empresaId, empresas));
       await tx.delete(linha).where(inArray(linha.empresaId, empresas)); // paradas e eventos vão junto
+      await tx.delete(servico).where(inArray(servico.empresaId, empresas));
       await tx.delete(linkAcesso).where(inArray(linkAcesso.empresaId, empresas));
       await tx.delete(vinculo).where(inArray(vinculo.empresaId, empresas));
       await tx.delete(empresa).where(inArray(empresa.id, empresas));

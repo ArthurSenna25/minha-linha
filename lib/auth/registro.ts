@@ -32,14 +32,20 @@ export async function idDoUsuario(db: BancoPg, digitado: string): Promise<string
   return u?.id ?? null;
 }
 
-/** Apaga o que já passou do prazo. Roda junto com cada login: não precisa de agendador. */
-export async function faxina(db: BancoPg): Promise<void> {
+/**
+ * Apaga o que já passou do prazo: sessões, registros de segurança e, depois de 90 dias, as linhas da empresa.
+ * Roda junto com cada login e uma vez por dia (/api/faxina). Devolve false se algo falhou.
+ */
+export async function faxina(db: BancoPg): Promise<boolean> {
   try {
     await db.delete(sessao).where(lt(sessao.expiresAt, sql`now()`));
     await db.delete(limiteTentativa).where(lt(limiteTentativa.janelaInicio, sql`now() - interval '1 day'`));
     await db.delete(eventoSeguranca).where(lt(eventoSeguranca.criadoEm, sql`now() - interval '6 months'`));
+    await db.execute(sql`select privado.limpar_dados_da_empresa()`);
+    return true;
   } catch (erro) {
     console.error("[segurança] faxina falhou:", erro instanceof Error ? erro.name : "erro");
+    return false;
   }
 }
 
