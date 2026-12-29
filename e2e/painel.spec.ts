@@ -35,7 +35,7 @@ const LISTA = [
 ].join("\n");
 
 test("despachante cola a lista, arruma, envia; motorista segue; parada nova chega; trazer de volta", async ({ browser }, info) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const p = info.project.name;
   const erros: string[] = [];
 
@@ -146,6 +146,73 @@ test("despachante cola a lista, arruma, envia; motorista segue; parada nova cheg
   await foto(cel, info, "em-rota-parada-nova");
   await cel.getByRole("button", { name: "Entendi" }).click();
   await expect(cel.getByText("Chegou uma parada nova")).toHaveCount(0);
+
+  // ---- Fim do dia: o motorista não consegue uma, fecha, e o despachante dá destino ao que sobrou ----
+  await pc.getByRole("button", { name: "Fim do dia" }).click();
+  await expect(pc.getByText("Bruno Exemplo ainda pode passar nestas paradas.")).toBeVisible();
+  await cel.getByRole("button", { name: "Não deu" }).click();
+  await cel.getByRole("button", { name: "Cliente ausente" }).click();
+  await expect(cel.getByText("Parada 2")).toBeVisible();
+  await cel.getByRole("button", { name: "Fechar o dia" }).first().click();
+  await cel.getByRole("dialog", { name: "Fechar o dia" }).getByRole("button", { name: "Fechar com 2 sem marcar" }).click();
+  await expect(cel.getByText("Finalizado").first()).toBeVisible();
+
+  await pc.reload();
+  await expect(pc.getByRole("heading", { name: "Para resolver (3)" })).toBeVisible();
+  await expect(pc.getByRole("button", { name: "Fim do dia 3 para resolver" })).toBeVisible();
+  await foto(pc, info, "fim-pc");
+  const destino = (rua: string) => pc.getByRole("group", { name: new RegExp(`^Para onde vai: .*${rua}`) });
+  await pc.getByRole("group", { name: "Dia em que sai de novo" }).getByRole("button", { name: "Hoje" }).click();
+  await destino("Rua Nova").getByLabel("Hoje com").selectOption({ label: "Carla Exemplo" });
+  await expect(pc.getByText("Rua Nova, 12: hoje com Carla Exemplo.")).toBeVisible();
+  await expect(pc.getByRole("heading", { name: "Para resolver (2)" })).toBeVisible();
+  await destino("Avenida Principal").getByRole("button", { name: "Deixar para depois" }).click();
+  await expect(pc.getByRole("heading", { name: "Para resolver (1)" })).toBeVisible();
+  await destino("Rua Extra").getByRole("button", { name: "Devolver ao remetente" }).click();
+  await expect(pc.getByText("Volta para o remetente", { exact: true })).toBeVisible();
+  await expect(pc.getByText("Tudo resolvido")).toBeVisible();
+  // Mudou de ideia: volta a pedir destino e resolve de novo.
+  await expect(pc.locator(":focus")).toHaveText("Mudar");
+  await pc.keyboard.press("Enter");
+  await pc.getByRole("group", { name: "Dia em que sai de novo" }).getByRole("button", { name: "Amanhã" }).click();
+  await destino("Rua Extra").getByRole("button", { name: "Amanhã com Bruno Exemplo" }).click();
+  await expect(pc.getByText("Tudo resolvido")).toBeVisible();
+
+  // Baixa, planilha e recarregar: ficou no banco.
+  await pc.getByRole("checkbox", { name: /Rua Quinze, 88/ }).check();
+  await expect(pc.getByRole("heading", { name: "Dar baixa (1 de 1)" })).toBeVisible();
+  await expect(pc.getByText("Salvando…")).toHaveCount(0);
+  const [planilha] = await Promise.all([pc.waitForEvent("download"), pc.getByRole("button", { name: "Baixar planilha" }).click()]);
+  expect(planilha.suggestedFilename()).toMatch(/^linha-\d{4}-\d\d-\d\d-bruno-exemplo\.csv$/);
+  await pc.reload();
+  await expect(pc.getByRole("checkbox", { name: /Rua Quinze, 88/ })).toBeChecked();
+  await foto(pc, info, "fim-pc-resolvido");
+
+  // A da base vai para a colega: a história aparece na linha dela.
+  await pc.getByRole("button", { name: /^Na base/ }).click();
+  await foto(pc, info, "fim-pc-base");
+  await pc.getByRole("group", { name: "Dia em que sai de novo" }).getByRole("button", { name: "Hoje" }).click();
+  await destino("Avenida Principal").getByLabel("Hoje com").selectOption({ label: "Carla Exemplo" });
+  await expect(pc.getByText("Nada parado na base.")).toBeVisible();
+  await pc.getByRole("button", { name: "Linhas", exact: true }).click();
+  await pc.getByRole("button", { name: /^Carla Exemplo/ }).click();
+  await expect.poll(() => ordem(pc)).toEqual(["Rua do Comércio, 510", "Rua Nova, 12", "Avenida Principal, 1000"]);
+  await parada(pc, /^Parada 2/).click();
+  await expect(pc.getByText("Hoje com Bruno Exemplo: Cliente ausente")).toBeVisible();
+  await foto(pc, info, "fim-pc-tentativa");
+
+  // No celular e no tablet do despachante.
+  const mao = await aparelho(browser, info);
+  await entrar(mao, usuarioDespachante(p));
+  await mao.goto(`${new URL(pc.url()).pathname}?v=fim`);
+  await expect(mao.getByRole("button", { name: /^Bruno Exemplo/ })).toBeVisible();
+  await foto(mao, info, "fim-celular-motoristas");
+  await mao.getByRole("button", { name: /^Bruno Exemplo/ }).click();
+  await mao.getByRole("button", { name: "Mudar" }).last().click();
+  await expect(mao.getByRole("heading", { name: "Para resolver (1)" })).toBeVisible();
+  await foto(mao, info, "fim-celular");
+  await mao.setViewportSize({ width: 820, height: 1100 });
+  await foto(mao, info, "fim-tablet");
 
   // ---- Um não vê o do outro ----
   const painel = new URL(pc.url()).pathname;

@@ -3,7 +3,7 @@
 import { useDeferredValue, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/ui";
 import { textoDaCarga } from "@/lib/linha/carga";
-import { plural, textoDoHorario, type MotoristaPainel, type ParadaPainel } from "@/lib/painel/regras";
+import { maiuscula, nomeDoDia, plural, textoDoHorario, type MotoristaPainel, type ParadaPainel } from "@/lib/painel/regras";
 import { situacaoDaLinha } from "./motoristas";
 import { usePegar } from "./usar-pegar";
 
@@ -23,6 +23,23 @@ export function Situacao({ p }: { p: ParadaPainel }) {
   if (p.status === "nao_deu") return <span className="pn-st pn-st--no">{p.motivo || "Não feita"}</span>;
   if (p.status === "pulada") return <span className="pn-st pn-st--vo">Vai voltar</span>;
   return null;
+}
+
+/** "2ª tentativa": já foi para a rua antes. */
+export const Vez = ({ p }: { p: ParadaPainel }) => (p.tentativa > 1 ? <span className="pn-st pn-st--vo">{p.tentativa}ª tentativa</span> : null);
+
+/** O que aconteceu nas outras vezes, da primeira para a última. */
+export function Antes({ p, hoje }: { p: ParadaPainel; hoje: string }) {
+  if (!p.antes.length) return null;
+  return (
+    <ul className="pn-antes">
+      {p.antes.map((t, i) => (
+        <li key={i}>
+          {maiuscula(nomeDoDia(t.data, hoje))} com {t.quem}: {t.status === "nao_deu" ? t.motivo || "não feita" : "ficou sem marcar"}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function EscolherMotorista({ outros, rotulo, onEscolher }: { outros: Outro[]; rotulo: string; onEscolher: (id: string) => void }) {
@@ -304,6 +321,7 @@ function Parada({ p, i, c, arrasta, onTecla, onMarcar, onPegar }: ParadaProps) {
         {p.status === "pendente" ? <Tipo tipo={p.tipo} /> : <Situacao p={p} />}
         {p.status === "pendente" && p.prioridade ? <span className="pn-st pn-st--vo">Prioridade</span> : null}
         {horario && !pronta ? <span className="pn-hora">{horario}</span> : null}
+        {pronta ? null : <Vez p={p} />}
       </span>
       {arrasta ? (
         <span className="pn-pega" onPointerDown={onPegar} aria-hidden="true" title="Arraste para mudar a ordem">

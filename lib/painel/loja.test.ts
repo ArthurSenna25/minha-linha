@@ -27,6 +27,13 @@ const salvar = vi.fn(async ({ linhas }: Parameters<Servidor["salvar"]>[0]): Prom
   return ok();
 });
 const enviar = vi.fn(ok);
+const resolver = vi.fn(async (d: Parameters<Servidor["resolver"]>[0]): Promise<RespostaPainel> => ({ ok: true, dia: { ...dia(), data: d.data }, pendencias: { base: [], atrasadas: [{ data: "2026-12-20", n: 3 }] } }));
+const baixar = vi.fn(async ({ paradas, dada }: Parameters<Servidor["baixar"]>[0]): Promise<RespostaPainel> => {
+  await espera;
+  if (cair) throw new Error("sem sinal");
+  banco.a.paradas = banco.a.paradas.map((p) => (paradas.includes(p.id) ? { ...p, baixa: dada } : p));
+  return ok();
+});
 let loja: LojaDoPainel;
 const ruas = (id: string) => LojaDoPainel.dia(loja.ver(), DATA)!.find((m) => m.id === id)!.linha?.paradas.map((p) => p.endereco) ?? [];
 
@@ -36,7 +43,7 @@ beforeEach(() => {
   banco = { a: { v: 1, paradas: [par("1"), par("2")] } };
   cair = false;
   espera = null;
-  loja = new LojaDoPainel("e", dia(), { ler: vi.fn(ok), salvar, enviar, trazer: vi.fn(ok), acrescentar: vi.fn(ok) });
+  loja = new LojaDoPainel("e", dia(), { ler: vi.fn(ok), salvar, enviar, trazer: vi.fn(ok), acrescentar: vi.fn(ok), lerFim: vi.fn(ok), resolver, voltarAtras: vi.fn(ok), baixar });
 });
 afterEach(() => {
   loja.desligar();
@@ -98,5 +105,38 @@ describe("painel: mudar, gravar e desfazer", () => {
     loja.editar(DATA, { a: [par("nova")] });
     await pedido;
     expect(ruas("a")).toEqual(["nova"]);
+  });
+});
+
+describe("fim do dia", () => {
+  const baixas = () => LojaDoPainel.dia(loja.ver(), DATA)![0].linha!.paradas.map((p) => p.baixa);
+
+  it("baixa aparece na hora, junta as marcas seguintes em um pedido e volta atrás se não gravou", async () => {
+    let solta = () => {};
+    espera = new Promise((r) => (solta = r));
+    const [um, dois] = banco.a.paradas.map((p) => p.id);
+    loja.darBaixa(DATA, [um], true);
+    loja.darBaixa(DATA, [dois], true);
+    expect(baixas()).toEqual([true, true]);
+    expect(loja.porGravar).toBe(true);
+    solta();
+    await vi.waitFor(() => expect(loja.porGravar).toBe(false));
+    expect(baixar).toHaveBeenCalledTimes(2);
+    expect(baixas()).toEqual([true, true]);
+
+    cair = true;
+    loja.darBaixa(DATA, [um], false);
+    expect(baixas()).toEqual([false, true]);
+    await vi.waitFor(() => expect(loja.porGravar).toBe(false));
+    expect(baixas()).toEqual([true, true]);
+    expect(loja.ver().aviso).toMatchObject({ tipo: "erro" });
+  });
+
+  it("realocar esquece os outros dias, que mudaram, e atualiza as pendências", async () => {
+    const [p] = banco.a.paradas;
+    expect(await loja.resolver("2026-12-27", [p], { motoristaId: "b", data: DATA }, "2026-12-27")).toBe(true);
+    expect(Object.keys(loja.ver().dias)).toEqual(["2026-12-27"]);
+    expect(loja.ver().pendencias.atrasadas).toEqual([{ data: "2026-12-20", n: 3 }]);
+    expect(loja.ver().aviso?.texto).toBe("1: amanhã com B.");
   });
 });

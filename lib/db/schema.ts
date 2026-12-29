@@ -45,6 +45,8 @@ export const statusLinha = pgEnum("status_linha", ["rascunho", "montada", "em_ro
 export const tipoParada = pgEnum("tipo_parada", ["entrega", "coleta"]);
 export const statusParada = pgEnum("status_parada", ["pendente", "feita", "nao_deu", "pulada"]);
 export const qualidadeGeo = pgEnum("qualidade_geo", ["exata", "aproximada", "confirmada_manual"]);
+/** Onde ficou o que o motorista não fez e não vai para outra linha. */
+export const destinoServico = pgEnum("destino_servico", ["base", "remetente"]);
 export const papelEmpresa = pgEnum("papel_empresa", ["motorista", "despachante", "responsavel"]);
 export const tipoEventoSeguranca = pgEnum("tipo_evento_seguranca", [
   "entrou",
@@ -230,6 +232,38 @@ export const linha = pgTable(
   ],
 ).enableRLS();
 
+/** O mesmo que `despacho`, perguntado uma vez por consulta e não a cada linha: o serviço é lido aos milhares. */
+const meuDespacho = (empresaId: AnyPgColumn) => sql`${empresaId} = any ((select privado.empresas_que_despacho())::uuid[])`;
+
+/**
+ * O serviço é da empresa (ADR-014): a entrega ou coleta em si, que pode precisar de mais de uma tentativa.
+ * Cada tentativa é uma `parada`, na linha de um motorista. Aqui só fica o que não é de nenhuma tentativa:
+ * para onde foi a pendência e a baixa. Cliente e endereço continuam só na parada. Nasce quando a linha é
+ * enviada (gatilhos da migração 0009); quem e quando também é o banco que preenche.
+ */
+export const servico = pgTable(
+  "servico",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    empresaId: uuid("empresa_id")
+      .notNull()
+      .references(() => empresa.id, { onDelete: "restrict" }),
+    destino: destinoServico(),
+    destinoEm: timestamp("destino_em", { withTimezone: true }),
+    destinoPor: text("destino_por").references(() => usuario.id, { onDelete: "set null" }),
+    /** Controle da empresa: "já lancei no sistema". O app não escreve no sistema dela. */
+    baixaEm: timestamp("baixa_em", { withTimezone: true }),
+    baixaPor: text("baixa_por").references(() => usuario.id, { onDelete: "set null" }),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    pgPolicy("servico_ver", { for: "select", to: appWeb, using: meuDespacho(t.empresaId) }),
+    pgPolicy("servico_resolver", { for: "update", to: appWeb, using: meuDespacho(t.empresaId), withCheck: meuDespacho(t.empresaId) }),
+    index("servico_empresa_destino_idx").on(t.empresaId, t.destino),
+    index("servico_criado_idx").on(t.criadoEm),
+  ],
+).enableRLS();
+
 const DESPACHO_L = sql`l.empresa_id is not null and privado.tenho_papel(l.empresa_id, '{despachante,responsavel}')`;
 
 export const parada = pgTable(
@@ -239,6 +273,10 @@ export const parada = pgTable(
     linhaId: uuid("linha_id")
       .notNull()
       .references(() => linha.id, { onDelete: "cascade" }),
+    /** Só na linha da empresa: de qual serviço esta parada é uma tentativa. Vazio no rascunho, até enviar. */
+    servicoId: uuid("servico_id").references(() => servico.id, { onDelete: "restrict" }),
+    /** 1ª, 2ª... Quem conta é o banco (gatilho parada_servico). */
+    tentativa: integer().notNull().default(1),
     tipo: tipoParada().notNull(),
     textoOriginal: text("texto_original").notNull(),
     cliente: text(),
@@ -294,6 +332,11 @@ export const parada = pgTable(
       using: sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.enviada_em is null and ${DESPACHO_L})`,
     }),
     index("parada_linha_ordem_idx").on(t.linhaId, t.ordem),
+    // Toque repetido ou duas pessoas juntas: o mesmo serviço não vai para duas linhas de uma vez.
+    uniqueIndex("parada_servico_tentativa_uq").on(t.servicoId, t.tentativa),
+    // As pendências da empresa são poucas no meio de tudo o que já foi feito.
+    index("parada_pendencia_idx").on(t.servicoId).where(sql`${t.servicoId} is not null and ${t.status} <> 'feita'`),
+    check("parada_tentativa", sql`${t.tentativa} = 1 or (${t.tentativa} > 1 and ${t.servicoId} is not null)`),
     check(
       "parada_janela",
       sql`${t.janelaInicio} is null or ${t.janelaFim} is null or ${t.janelaFim} > ${t.janelaInicio}`,
