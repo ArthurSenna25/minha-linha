@@ -9,6 +9,7 @@ import { lerAjustes } from "@/lib/geo/geocodificar";
 import { dadosDaLinha, dataPorExtenso, guardadaAte, lerPontos } from "@/lib/linha/linha";
 import { statusDaLinha } from "@/lib/rota/andamento";
 import { DiaFinalizado } from "./dia-finalizado";
+import { GuardarCopia } from "./guardar-copia";
 import { RotaDoDia } from "./rota-do-dia";
 
 export const metadata: Metadata = { title: "Minha linha · Minha Linha" };
@@ -43,6 +44,7 @@ async function Linha({ params, searchParams }: PageProps<"/linha/[id]">) {
           Linha salva. Pode mudar o que quiser e salvar de novo.
         </p>
       ) : null}
+      {data ? <GuardarCopia usuarioId={user.id} linhaId={id} data={data} app={ajustes.appNavegacao} daEmpresa={!!empresa} paradas={paradas} /> : null}
       <RotaDoDia linhaId={id} paradas={paradas} base={ajustes.base} status={status} dataExtenso={dataExtenso} empresa={empresa} />
     </>
   );

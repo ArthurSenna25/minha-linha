@@ -1,6 +1,7 @@
 /** Regras do painel do despachante que valem na tela e no servidor. A palavra final é do banco (ADR-012). */
 import { z } from "zod";
 import { MAX_PARADAS, normalizarHora } from "@/lib/ia/esquema";
+import { volumesSchema } from "@/lib/linha/carga";
 
 /** Até quantos dias à frente dá para montar linha. */
 export const DIAS_A_FRENTE = 7;
@@ -13,6 +14,7 @@ export const paradaNovaSchema = z.object({
   endereco: z.string().trim().max(200),
   cidade: z.string().trim().max(80),
   documento: z.string().trim().max(60),
+  volumes: volumesSchema,
   horarioDe: hora,
   horarioAte: hora,
   prioridade: z.boolean(),
@@ -109,6 +111,7 @@ export const paradaEmBranco = (): ParadaPainel => ({
   endereco: "",
   cidade: "",
   documento: "",
+  volumes: null,
   horarioDe: "",
   horarioAte: "",
   prioridade: false,

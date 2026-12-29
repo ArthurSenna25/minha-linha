@@ -110,3 +110,14 @@ Data: 24/12/2026 · Status: aceita (pedida pelo dono)
 **Privacidade:** o painel mostra só linhas da empresa, sem posição no mapa. A lista colada não vai para IA. Endereço vai para o serviço de mapas quando o motorista abre a linha, como já acontecia.
 **Consequências:** a linha da empresa fica no banco depois de sair do celular, e falta o prazo de 90 dias; o endereço errado precisa ser corrigido pelo despachante; sem aviso no celular fechado (notificação), o motorista vê a parada nova ao olhar o app.
 **Gatilho para revisitar:** a empresa usar de verdade (formato da lista, aviso por notificação) ou precisar de mais de uma linha por motorista no mesmo dia.
+
+# ADR-013 · Linha do dia guardada no celular para abrir sem sinal
+Data: 24/12/2026 · Status: aceita
+**Contexto:** com a tela aberta, o motorista já marcava sem sinal. Mas se o celular recarregasse o app sem rede (memória cheia, volta do Waze), só aparecia "Sem sinal agora", sem endereço nenhum.
+**Alternativas:** 1) O service worker guardar as páginas do motorista 2) Uma tela igual para todo mundo, guardada pelo service worker, que lê uma cópia dos dados deixada pela página 3) Aplicativo nativo
+**Critérios:** nada de um motorista aparecer para outro no mesmo celular, saber exatamente o que fica guardado e quando sai, sem biblioteca nem custo.
+**Decisão:** 2. `/sem-sinal` é estática e não tem dado de ninguém. A linha fica em `ml:copia:<linha>` (`lib/rota/copia.ts`), só a do dia, sem a base do motorista. As marcas usam a mesma fila de sempre e só saem do celular pela linha de verdade, quando ela abre. Site que não responde em 10 segundos conta como sem sinal.
+**Quando a cópia sai:** ao fechar o dia, apagar a linha, sair da conta ou abrir a tela Entrar; no Início, se a linha não está mais aberta para aquela conta (fechada em outro aparelho, trazida de volta pela empresa, pessoa desligada); ao abrir uma linha que não existe mais; e quando o dia passa (às 4 h).
+**Privacidade:** a cópia tem nome e endereço de cliente, como o rascunho que já existia. Ela sai na próxima vez que o app abre: um celular sem rede, ou em que ninguém abre mais o app, continua com ela até lá.
+**Consequências:** sem sinal dá para ver, navegar e marcar, mas não fechar o dia nem mudar a lista. O mapa não aparece nessa tela.
+**Gatilho para revisitar:** celular compartilhado entre motoristas no mesmo turno, ou pedido para montar linha sem sinal.

@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { BottomSheet, Button, Icon, StopCard } from "@/components/ui";
 import { duvidaDa, MAX_PARADAS, paradaVazia, type Parada } from "@/lib/ia/esquema";
 import { acrescentar } from "@/lib/ia/juntar";
+import { textoDaCarga } from "@/lib/linha/carga";
 import { salvarLinhaAcao } from "./acoes";
 import { AdicionarMais } from "./adicionar-mais";
 import { EditarParada } from "./editar-parada";
@@ -152,6 +153,7 @@ export function Conferencia({ linhaId, inicial, chaveLocal }: ConferenciaProps) 
                   endereco={p.endereco || "Sem endereço"}
                   cidade={p.cidade || "Sem cidade"}
                   cliente={p.cliente || undefined}
+                  carga={textoDaCarga(p.volumes, p.lugar) || undefined}
                   obs={resumoDe(p) || undefined}
                 >
                   <Button variant="text" className="self-start" onClick={() => setEditando(i)}>

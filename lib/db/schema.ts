@@ -8,6 +8,7 @@
  * Os nomes de propriedade das 4 tabelas do Better Auth seguem o que a lib
  * espera (name, email, emailVerified...); no banco as colunas são snake_case.
  */
+import type { Lugar } from "../linha/carga";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -250,8 +251,11 @@ export const parada = pgTable(
     lng: doublePrecision(),
     qualidadeGeo: qualidadeGeo("qualidade_geo"),
     observacao: text(),
-    /** Nota, conhecimento ou volumes, como a empresa mandou. */
+    /** Nota ou conhecimento, como a empresa mandou. */
     documento: text(),
+    volumes: integer(),
+    /** Onde está no caminhão ("fundo esquerda"). Também na linha da empresa quem diz é o motorista. */
+    lugar: text().$type<Lugar>(),
     ordem: integer(),
     status: statusParada().notNull().default("pendente"),
     motivoNaoDeu: text("motivo_nao_deu"),
@@ -271,7 +275,7 @@ export const parada = pgTable(
     doDono("parada_do_dono", sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.usuario_id = ${EU} and l.empresa_id is null)`),
     // Nas subconsultas a política da `linha` também vale: só entra linha que a pessoa já pode ver.
     pgPolicy("parada_empresa_ver", { for: "select", to: appWeb, using: sql`exists (select 1 from linha l where l.id = ${t.linhaId} and l.empresa_id is not null)` }),
-    // Motorista marca e acha no mapa; endereço, cliente e ordem são da empresa (gatilho parada_da_empresa).
+    // Motorista marca, acha no mapa e diz o lugar no caminhão; o resto é da empresa (gatilho parada_da_empresa).
     pgPolicy("parada_enviada_marcar", {
       for: "update",
       to: appWeb,
@@ -296,6 +300,8 @@ export const parada = pgTable(
     ),
     check("parada_lat", sql`${t.lat} is null or ${t.lat} between -90 and 90`),
     check("parada_lng", sql`${t.lng} is null or ${t.lng} between -180 and 180`),
+    check("parada_volumes", sql`${t.volumes} is null or ${t.volumes} between 1 and 9999`),
+    check("parada_lugar", sql`${t.lugar} is null or ${t.lugar} ~ '^((frente|meio|fundo)( (esquerda|direita))?|esquerda|direita)$'`),
     check("parada_ordem", sql`${t.ordem} is null or ${t.ordem} >= 0`),
   ],
 ).enableRLS();

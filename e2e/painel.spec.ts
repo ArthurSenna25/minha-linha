@@ -27,11 +27,11 @@ const parada = (page: Page, texto: string | RegExp) => page.getByRole("button", 
 const ordem = (page: Page) => page.locator(".pn-pr__end > b").allInnerTexts();
 
 const LISTA = [
-  "Nota\tDestinatário\tEndereço\tMunicípio\tTipo\tHorário",
-  "7001\tPadaria Amostra\tRua Quinze, 88\tPromissão\tEntrega\t",
-  "7002\tLoja Teste\tRua do Comércio, 510\tPromissão\tEntrega\t",
-  "7003\tDepósito Modelo\tAvenida Principal, 1000\tLins\tColeta\taté 14h",
-  "7004\tAgro Exemplo\t\tLins\tColeta\t",
+  "Nota\tDestinatário\tEndereço\tMunicípio\tTipo\tHorário\tVolumes",
+  "7001\tPadaria Amostra\tRua Quinze, 88\tPromissão\tEntrega\t\t3",
+  "7002\tLoja Teste\tRua do Comércio, 510\tPromissão\tEntrega\t\t",
+  "7003\tDepósito Modelo\tAvenida Principal, 1000\tLins\tColeta\taté 14h\t",
+  "7004\tAgro Exemplo\t\tLins\tColeta\t\t",
 ].join("\n");
 
 test("despachante cola a lista, arruma, envia; motorista segue; parada nova chega; trazer de volta", async ({ browser }, info) => {
@@ -111,6 +111,17 @@ test("despachante cola a lista, arruma, envia; motorista segue; parada nova cheg
   await expect(cel.getByText("As paradas estão na ordem do caminhão")).toBeVisible();
   await expect(cel.getByRole("button", { name: /Editar|Mover/ })).toHaveCount(0);
   await expect(cel.getByRole("link", { name: "Mudar as paradas" })).toHaveCount(0);
+  // Os volumes vêm da empresa; o lugar no caminhão quem diz é o motorista.
+  await expect(cel.getByText("3 volumes", { exact: true })).toBeVisible();
+  await cel.getByRole("button", { name: "Lugar no caminhão da parada 1" }).click();
+  const folha = cel.getByRole("dialog", { name: "Parada 1" });
+  await expect(folha.getByLabel("Cliente")).toHaveCount(0);
+  await folha.getByRole("button", { name: "Frente" }).click();
+  await folha.getByRole("button", { name: "Direita" }).click();
+  await cel.waitForTimeout(400); // a folha sobe com animação
+  await foto(cel, info, "lugar-no-caminhao");
+  await folha.getByRole("button", { name: "Pronto" }).click();
+  await expect(cel.getByText("3 volumes · frente à direita")).toBeVisible();
   await foto(cel, info, "linha-do-dia");
   await cel.getByRole("button", { name: "Começar a rota" }).click();
   await expect(cel.getByText("Rua Quinze, 88")).toBeVisible();

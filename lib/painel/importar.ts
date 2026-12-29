@@ -3,9 +3,10 @@
  * despachante: nada vai para a IA. O app tenta adivinhar o que é cada coluna e a pessoa corrige.
  */
 import { MAX_PARADAS } from "@/lib/ia/esquema";
+import { lerVolumes } from "@/lib/linha/carga";
 import { lerHorario, paradaEmBranco, type ParadaPainel } from "./regras";
 
-export type Campo = "endereco" | "numero" | "bairro" | "cidade" | "cliente" | "documento" | "tipo" | "horario" | "observacao";
+export type Campo = "endereco" | "numero" | "bairro" | "cidade" | "cliente" | "documento" | "volumes" | "tipo" | "horario" | "observacao";
 export const CAMPOS: [Campo | "", string][] = [
   ["", "Não usar"],
   ["endereco", "Endereço"],
@@ -13,7 +14,8 @@ export const CAMPOS: [Campo | "", string][] = [
   ["bairro", "Bairro"],
   ["cidade", "Cidade"],
   ["cliente", "Cliente"],
-  ["documento", "Nota ou volumes"],
+  ["documento", "Nota ou conhecimento"],
+  ["volumes", "Volumes"],
   ["tipo", "Entrega ou coleta"],
   ["horario", "Horário"],
   ["observacao", "Recado"],
@@ -69,7 +71,8 @@ const TITULOS: [Campo, RegExp][] = [
   ["bairro", /bairro/i],
   ["cidade", /cidade|munic/i],
   ["cliente", /client|destin|nome|raz[aã]o|remet/i],
-  ["documento", /nota|^nf|doc|volume|ct-?e|conhec/i],
+  ["documento", /nota|^nf|doc|ct-?e|conhec/i],
+  ["volumes", /volume|^vol\b|^qtde?\b|quantidade/i],
   ["tipo", /tipo|opera|servi/i],
   ["horario", /hor[aá]|janela/i],
   ["observacao", /obs|recado|coment/i],
@@ -78,7 +81,8 @@ const VALORES: [Campo, RegExp][] = [
   ["tipo", /^(e|c|ent|col|entrega|coleta)$/i],
   ["endereco", /^(r\.?|rua|av\.?|avenida|al\.?|alameda|estrada|est\.|rod\.?|rodovia|trav\.?|travessa|p[cç]a\.?|pra[cç]a|via|s[ií]tio|fazenda)\s/i],
   ["horario", /^(at[eé]\s*|das\s*|[aà]s\s*)?\d{1,2}\s?(h|:\d\d)/i],
-  ["documento", /^(nf|ct-?e)|^\d{4,}$|volume|caixa/i],
+  ["volumes", /^\d{1,4}\s*(vol|caixa|cx|pacote|pct)/i],
+  ["documento", /^(nf|ct-?e)|^\d{4,}$/i],
 ];
 
 /** Palpite do que é cada coluna. Cada campo é usado uma vez só. */
@@ -106,6 +110,7 @@ export function montarParadas(tabela: string[][], { titulo, colunas, inverter }:
     const numero = v("numero", 12);
     const rua = v("endereco", 150);
     const documento = v("documento", 57);
+    const volumes = lerVolumes(v("volumes", 40));
     return {
       ...paradaEmBranco(),
       tipo: /^c/i.test(v("tipo", 20)) ? "coleta" : "entrega",
@@ -113,8 +118,10 @@ export function montarParadas(tabela: string[][], { titulo, colunas, inverter }:
       endereco: [rua && numero ? `${rua}, ${numero}` : rua, rua ? v("bairro", 30) : ""].filter(Boolean).join(" - "),
       cidade: v("cidade", 80),
       documento: /^\d+$/.test(documento) ? `NF ${documento}` : documento,
+      volumes,
       ...lerHorario(v("horario", 40)),
-      observacao: v("observacao", 300),
+      // Volumes que não viram um número só ("2 cx + 1 palete") vão no recado: nada some.
+      observacao: [v("observacao", 250), volumes === null && v("volumes", 40) ? `Volumes: ${v("volumes", 40)}` : ""].filter(Boolean).join(" · "),
     };
   });
   return inverter ? paradas.reverse() : paradas;

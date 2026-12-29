@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/ui";
+import { textoDaCarga } from "@/lib/linha/carga";
 import { plural, textoDoHorario, type MotoristaPainel, type ParadaPainel } from "@/lib/painel/regras";
 import { situacaoDaLinha } from "./motoristas";
 import { usePegar } from "./usar-pegar";
@@ -256,6 +257,7 @@ interface ParadaProps {
 function Parada({ p, i, c, arrasta, onTecla, onMarcar, onPegar }: ParadaProps) {
   const n = i + 1;
   const horario = textoDoHorario(p);
+  const documento = [p.documento, textoDaCarga(p.volumes, "")].filter(Boolean).join(" · ");
   const pronta = p.status === "feita" || p.status === "nao_deu";
   return (
     <li
@@ -295,9 +297,9 @@ function Parada({ p, i, c, arrasta, onTecla, onMarcar, onPegar }: ParadaProps) {
       </span>
       <span className="pn-pr__cli">
         {p.cliente}
-        <small>{p.documento}</small>
+        <small>{documento}</small>
       </span>
-      <span className="pn-pr__doc">{p.documento}</span>
+      <span className="pn-pr__doc">{documento}</span>
       <span className="pn-pr__sit">
         {p.status === "pendente" ? <Tipo tipo={p.tipo} /> : <Situacao p={p} />}
         {p.status === "pendente" && p.prioridade ? <span className="pn-st pn-st--vo">Prioridade</span> : null}

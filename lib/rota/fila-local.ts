@@ -1,3 +1,5 @@
+import { esquecerCopia } from "./copia";
+
 /**
  * Marcas (feita / não deu / volto mais tarde / desfazer) guardadas no aparelho até o servidor
  * confirmar: sem sinal o motorista segue e nada se perde. Só no navegador.
@@ -55,6 +57,7 @@ export function esquecerLinha(linhaId: string) {
   localStorage.removeItem(chave(linhaId));
   localStorage.removeItem(chaveFoco(linhaId));
   localStorage.removeItem(chaveVistas(linhaId));
+  esquecerCopia(linhaId);
 }
 
 export function assinarMarcas(aviso: () => void): () => void {

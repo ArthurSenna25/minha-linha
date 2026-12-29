@@ -3,6 +3,7 @@
  * e salva. A IA só extrai: ordem, distância e tempo nunca saem daqui.
  */
 import { z } from "zod";
+import { lerLugar, lugarSchema, MAX_VOLUMES, volumesSchema } from "@/lib/linha/carga";
 
 export const MAX_PARADAS = 90;
 const HORA = /^([01]?\d|2[0-3]):[0-5]\d$/;
@@ -22,7 +23,9 @@ export const extracaoIaSchema = z.object({
         horarioDe: z.string().nullable().describe('Hora marcada ou início da janela, "HH:MM". null se não houver.'),
         horarioAte: z.string().nullable().describe('Fim da janela ("até 14h" = "14:00"). null se não houver.'),
         prioridade: z.boolean().describe("true se a lista pedir urgência ou prioridade para esta parada."),
-        observacao: z.string().nullable().describe("Outros detalhes úteis (volumes, nota, referência). null se não houver."),
+        observacao: z.string().nullable().describe("Outros detalhes úteis (nota, contato, referência). null se não houver."),
+        volumes: z.number().nullable().describe("Quantos volumes (caixas, pacotes, peças) desta parada, só o número. null se não disser."),
+        lugar: z.string().nullable().describe('Onde o volume está DENTRO do caminhão, se a pessoa disser (ex.: "fundo esquerda"). null nos outros casos.'),
         trecho: z.string().describe("O pedaço da lista (ou da fala) de onde saiu esta parada, como estava."),
       }),
     ),
@@ -40,6 +43,8 @@ export const paradaSchema = z.object({
   horarioAte: z.union([z.literal(""), z.string().regex(HORA)]),
   prioridade: z.boolean(),
   observacao: z.string().trim().max(300),
+  volumes: volumesSchema,
+  lugar: lugarSchema,
   trecho: z.string().trim().max(500),
 });
 export type Parada = z.infer<typeof paradaSchema>;
@@ -77,6 +82,8 @@ export function normalizarExtracao(ia: ExtracaoIa): Parada[] {
       horarioAte,
       prioridade: p.prioridade,
       observacao: limpo(p.observacao, 300),
+      volumes: p.volumes && Number.isInteger(p.volumes) && p.volumes > 0 && p.volumes <= MAX_VOLUMES ? p.volumes : null,
+      lugar: lerLugar(p.lugar),
       trecho: limpo(p.trecho, 500),
     };
   });
@@ -100,6 +107,8 @@ export function paradaVazia(): Parada {
     horarioAte: "",
     prioridade: false,
     observacao: "",
+    volumes: null,
+    lugar: "",
     trecho: "",
   };
 }

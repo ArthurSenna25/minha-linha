@@ -43,6 +43,8 @@
 .ml-card__address { font-size: 24px; line-height: 30px; font-weight: 600; overflow-wrap: anywhere; }
 .ml-card__city { font-size: 18px; line-height: 26px; color: var(--ink-muted); }
 .ml-card__client { font-size: 18px; line-height: 26px; font-weight: 500; }
+.ml-card__carga { display: inline-flex; align-items: center; gap: var(--space-2); align-self: flex-start; box-sizing: border-box; padding: 4px 12px; border: 2px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-sunken); color: var(--ink); font-size: 18px; line-height: 26px; font-weight: 700; }
+.ml-card--atual .ml-card__carga { font-size: 20px; line-height: 26px; }
 .ml-card__obs { font-size: 17px; line-height: 24px; color: var(--ink-muted); }
 .ml-tag { display: inline-flex; align-items: center; gap: var(--space-2); align-self: flex-start; font-size: 17px; line-height: 24px; font-weight: 700; }
 .ml-tag--feita { color: var(--feito-ink); }

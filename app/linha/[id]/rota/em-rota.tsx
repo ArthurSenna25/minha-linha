@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { BottomSheet, Button, DayProgress, Icon, OfflineBanner, StopCard } from "@/components/ui";
 import { Mapa, type Pino } from "@/components/mapa/mapa";
+import { textoDaCarga } from "@/lib/linha/carga";
 import type { ParadaRota } from "@/lib/linha/linha";
 import { porFazer } from "@/lib/rota/dia";
 import { linkNavegacao, NOME_APP, type AppNavegacao } from "@/lib/rota/navegar";
@@ -11,6 +12,7 @@ import { planejar, relogio } from "@/lib/rota/previsao";
 import { paraPlano, trajetoDoDia } from "@/lib/rota/plano";
 import { useAoVoltar } from "../ao-voltar";
 import { FecharDia } from "../fechar-dia";
+import { GuardarCopia } from "../guardar-copia";
 import { Motivos } from "../motivos";
 import { ParadasNovas } from "../paradas-novas";
 import { useMarcas } from "../usar-marcas";
@@ -24,6 +26,10 @@ interface Props {
   fechando?: boolean;
   /** Linha enviada pela empresa: pode ganhar paradas no fim durante o dia. */
   daEmpresa?: boolean;
+  /** De quem e de que dia é a linha: guarda a cópia que abre sem sinal. */
+  copia?: { usuarioId: string; data: string };
+  /** Aberta da cópia do celular, sem rede: quando foi guardada e o botão "Tentar de novo". */
+  semSinal?: { guardadaEm: number; tentar: ReactNode };
 }
 
 /** Hora de agora em Brasília, em minutos desde 00:00 (o motorista pode estar com o relógio em outro fuso). */
@@ -35,9 +41,11 @@ function minutosAgoraBrasilia(): number {
   return h * 60 + m;
 }
 
+const horaBrasilia = (ms: number) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(ms);
+
 /** Tela C: mapa no alto, a parada atual em cartão grande e os botões sempre ao alcance do polegar. */
-export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = false, daEmpresa = false }: Props) {
-  const marcas = useMarcas(linhaId, doServidor);
+export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = false, daEmpresa = false, copia, semSinal }: Props) {
+  const marcas = useMarcas(linhaId, doServidor, !!semSinal);
   const { paradas, foco, naoEnviadas, desfazer, voltar } = marcas;
   const online = useSyncExternalStore(
     (f) => {
@@ -93,15 +101,18 @@ export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = fal
   const entregasFaltando = restantes.length - coletasFaltando;
   const naoDeu = concluidas.filter((p) => p.status === "nao_deu");
 
+  const guardar = copia ? <GuardarCopia {...copia} linhaId={linhaId} app={app} daEmpresa={daEmpresa} paradas={paradas} /> : null;
+
   if (!atual) {
     return (
       <div className="flex flex-col gap-4 px-4 py-8">
+        {guardar}
         <h1 className="text-metrica">Linha concluída</h1>
         {daEmpresa ? <ParadasNovas linhaId={linhaId} total={paradas.length} /> : null}
         <p className="text-corpo">
           <strong>{concluidas.length - naoDeu.length}</strong> feitas · <strong>{naoDeu.length}</strong> não {naoDeu.length === 1 ? "feita" : "feitas"}
         </p>
-        {naoEnviadas ? <OfflineBanner /> : null}
+        {semSinal || naoEnviadas ? <OfflineBanner /> : null}
         {naoDeu.map((p) => (
           <StopCard key={p.id} n={numero(p)} status="naodeu" tipo={p.tipo} endereco={p.endereco || p.cliente} cidade={p.cidade} cliente={p.endereco ? p.cliente : undefined} motivo={p.motivoNaoDeu} />
         ))}
@@ -110,13 +121,22 @@ export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = fal
             Desfazer a última marca
           </Button>
         ) : null}
-        <FecharDia linhaId={linhaId} marcas={marcas} variante="primary" aberto={fecharAberto} setAberto={setFecharAberto} />
-        <Link href={`/linha/${linhaId}`} prefetch={false} className="ml-btn ml-btn--secondary no-underline">
-          <span className="ml-btn__label">Exibir rota</span>
-        </Link>
-        <Link href="/inicio" className="ml-btn ml-btn--secondary no-underline">
-          <span className="ml-btn__label">Voltar ao início</span>
-        </Link>
+        {semSinal ? (
+          <>
+            <p className="text-corpo">Quando o sinal voltar, esta tela muda sozinha e você fecha o dia.</p>
+            {semSinal.tentar}
+          </>
+        ) : (
+          <>
+            <FecharDia linhaId={linhaId} marcas={marcas} variante="primary" aberto={fecharAberto} setAberto={setFecharAberto} />
+            <Link href={`/linha/${linhaId}`} prefetch={false} className="ml-btn ml-btn--secondary no-underline">
+              <span className="ml-btn__label">Exibir rota</span>
+            </Link>
+            <Link href="/inicio" className="ml-btn ml-btn--secondary no-underline">
+              <span className="ml-btn__label">Voltar ao início</span>
+            </Link>
+          </>
+        )}
       </div>
     );
   }
@@ -132,6 +152,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = fal
           <span className="text-corpo-forte">{numero(p)}</span>
           <span className="min-w-0 flex-1 text-apoio">
             <span className="block truncate">{nome(p)}</span>
+            {textoDaCarga(p.volumes, p.lugar) ? <span className="block font-semibold">{textoDaCarga(p.volumes, p.lugar)}</span> : null}
             {chega.get(p.id) ? <span className="text-ink-muted">chega ~{relogio(chega.get(p.id)!.chegadaMin)}</span> : null}
           </span>
           <button
@@ -149,24 +170,30 @@ export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = fal
 
   return (
     <div className="flex min-h-dvh flex-col">
+      {guardar}
       <div className="flex flex-col gap-3 px-4 pt-4">
-        <div className="flex items-center justify-between gap-2">
-          <Link href={`/linha/${linhaId}`} prefetch={false} className="inline-flex min-h-12 items-center text-corpo font-semibold underline underline-offset-4">
-            Exibir rota
-          </Link>
-          <FecharDia linhaId={linhaId} marcas={marcas} aberto={fecharAberto} setAberto={setFecharAberto} />
-        </div>
+        {semSinal ? null : (
+          <div className="flex items-center justify-between gap-2">
+            <Link href={`/linha/${linhaId}`} prefetch={false} className="inline-flex min-h-12 items-center text-corpo font-semibold underline underline-offset-4">
+              Exibir rota
+            </Link>
+            <FecharDia linhaId={linhaId} marcas={marcas} aberto={fecharAberto} setAberto={setFecharAberto} />
+          </div>
+        )}
         <DayProgress done={concluidas.length} total={paradas.length} coletasFaltando={coletasFaltando} entregasFaltando={entregasFaltando} />
-        {!online || naoEnviadas ? <OfflineBanner /> : null}
+        {semSinal ? <OfflineBanner>{`Sem sinal. Linha guardada às ${horaBrasilia(semSinal.guardadaEm)}. Pode marcar: tudo é enviado quando o sinal voltar.`}</OfflineBanner> : !online || naoEnviadas ? <OfflineBanner /> : null}
         {daEmpresa ? <ParadasNovas linhaId={linhaId} total={paradas.length} /> : null}
       </div>
 
-      <div className="px-4 pt-3">
-        <Mapa pinos={pinos} base={base} selecionado={atual.id} trajeto={trajeto} altura={210} />
-      </div>
+      {/* Sem rede o mapa abriria em branco e empurraria o endereço para baixo. */}
+      {semSinal ? null : (
+        <div className="px-4 pt-3">
+          <Mapa pinos={pinos} base={base} selecionado={atual.id} trajeto={trajeto} altura={210} />
+        </div>
+      )}
 
       <div className="flex flex-1 flex-col gap-3 px-4 py-3 pb-4">
-        <StopCard n={numero(atual)} status="atual" tipo={atual.tipo} endereco={atual.endereco || atual.cliente || "Sem endereço"} cidade={atual.cidade} cliente={atual.endereco ? atual.cliente : undefined} obs={[atual.prioridade ? "Prioridade" : "", atual.janelaAte ? `Até ${atual.janelaAte}` : atual.janelaDe ? `Às ${atual.janelaDe}` : "", atual.documento ? `Nota ${atual.documento}` : "", atual.observacao].filter(Boolean).join(" · ") || undefined}>
+        <StopCard n={numero(atual)} status="atual" tipo={atual.tipo} endereco={atual.endereco || atual.cliente || "Sem endereço"} cidade={atual.cidade} cliente={atual.endereco ? atual.cliente : undefined} carga={textoDaCarga(atual.volumes, atual.lugar) || undefined} obs={[atual.prioridade ? "Prioridade" : "", atual.janelaAte ? `Até ${atual.janelaAte}` : atual.janelaDe ? `Às ${atual.janelaDe}` : "", atual.documento ? `Nota ${atual.documento}` : "", atual.observacao].filter(Boolean).join(" · ") || undefined}>
           {prevAtual ? (
             <p className={prevAtual.atrasoMin > 0 ? "ml-tag ml-tag--duvidosa" : "text-apoio"}>
               Chega ~<strong>{relogio(prevAtual.chegadaMin + prevAtual.esperaMin)}</strong>
@@ -192,6 +219,7 @@ export function EmRota({ linhaId, paradas: doServidor, base, app, fechando = fal
             {fila(proximas)}
           </section>
         ) : null}
+        {semSinal?.tentar}
       </div>
 
       <div className="sticky bottom-0 z-10 flex flex-col gap-2 border-t-2 border-border bg-surface px-4 py-3">

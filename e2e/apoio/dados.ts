@@ -14,6 +14,7 @@ export const usuarioFotos = (projeto: string) => `fotos.${sufixo(projeto)}`;
 export const usuarioArrastar = (projeto: string) => `arrastar.${sufixo(projeto)}`;
 export const usuarioLinha = (projeto: string) => `linha.${sufixo(projeto)}`;
 
+export const usuarioSemSinal = (projeto: string) => `semsinal.${sufixo(projeto)}`;
 export const usuarioConta = (projeto: string) => `conta.${sufixo(projeto)}`;
 
 /** Administrador do app e motorista convidado (papéis e convites). */

@@ -8,7 +8,8 @@ import { reservarCreditos } from "@/lib/geo/cota";
 import { buscarEndereco, ErroGeo } from "@/lib/geo/geoapify";
 import { lerAjustes, salvarBase } from "@/lib/geo/geocodificar";
 import { paradaSchema } from "@/lib/ia/esquema";
-import { apagarLinha, editarParada } from "@/lib/linha/linha";
+import { lugarSchema } from "@/lib/linha/carga";
+import { apagarLinha, editarParada, guardarLugar } from "@/lib/linha/linha";
 import { fecharDia, iniciarRota, marcarParada, reabrirDia } from "@/lib/rota/andamento";
 import { reordenarParadas } from "@/lib/rota/db";
 
@@ -99,6 +100,19 @@ export async function editarParadaAcao(dados: unknown): Promise<{ ok: boolean }>
     return { ok: await comoUsuario(sessao.user.id, (db) => editarParada(db, sessao.user.id, v.data.paradaId, v.data.parada)) };
   } catch (e) {
     console.error("[editar-parada] falha:", e instanceof Error ? e.message : "erro");
+    return { ok: false };
+  }
+}
+
+/** Onde o volume está no caminhão. É a única coisa da parada que o motorista escreve na linha da empresa. */
+export async function guardarLugarAcao(dados: unknown): Promise<{ ok: boolean }> {
+  const sessao = await getSessao();
+  const v = z.object({ paradaId: z.uuid(), lugar: lugarSchema }).safeParse(dados);
+  if (!sessao || !v.success) return { ok: false };
+  try {
+    return { ok: await comoUsuario(sessao.user.id, (db) => guardarLugar(db, sessao.user.id, v.data.paradaId, v.data.lugar)) };
+  } catch (e) {
+    console.error("[lugar] falha:", e instanceof Error ? e.message : "erro");
     return { ok: false };
   }
 }

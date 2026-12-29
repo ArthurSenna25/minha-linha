@@ -2,11 +2,12 @@
  * Linha do dia e suas paradas. Toda função recebe o usuário e confere o dono:
  * linha de outro motorista simplesmente "não existe".
  */
-import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
 import { empresa, linha, parada } from "@/lib/db/schema";
 import { consultaNormalizada } from "@/lib/geo/normalizar";
 import type { Parada } from "@/lib/ia/esquema";
+import type { Lugar } from "./carga";
 
 export { dataPorExtenso } from "./data";
 
@@ -37,6 +38,8 @@ const paraBanco = (p: Parada, linhaId: string, ordem: number) => ({
   endereco: p.endereco || null,
   cidade: p.cidade || null,
   observacao: p.observacao || null,
+  volumes: p.volumes ?? null,
+  lugar: p.lugar || null,
   prioridade: p.prioridade,
   janelaInicio: p.horarioDe || null,
   janelaFim: p.horarioAte || null,
@@ -105,6 +108,8 @@ export async function lerLinha(db: BancoPg, usuarioId: string, linhaId: string):
       horarioAte: hhmm(p.janelaFim),
       prioridade: p.prioridade,
       observacao: p.observacao ?? "",
+      volumes: p.volumes,
+      lugar: p.lugar ?? "",
       trecho: p.textoOriginal,
     })),
   };
@@ -178,6 +183,8 @@ export interface ParadaRota {
   observacao: string;
   /** Nota ou conhecimento, quando a linha veio da empresa. */
   documento: string;
+  volumes: number | null;
+  lugar: Lugar;
   status: "pendente" | "feita" | "nao_deu" | "pulada";
   motivoNaoDeu?: string;
 }
@@ -206,6 +213,8 @@ export async function lerPontos(db: BancoPg, usuarioId: string, linhaId: string)
     prioridade: p.prioridade,
     observacao: p.observacao ?? "",
     documento: p.documento ?? "",
+    volumes: p.volumes,
+    lugar: p.lugar ?? "",
     status: p.status,
     motivoNaoDeu: p.motivoNaoDeu ?? undefined,
   }));
@@ -235,6 +244,8 @@ export async function editarParada(db: BancoPg, usuarioId: string, paradaId: str
         endereco: n.endereco,
         cidade: n.cidade,
         observacao: n.observacao,
+        volumes: n.volumes,
+        lugar: n.lugar,
         prioridade: n.prioridade,
         janelaInicio: n.janelaInicio,
         janelaFim: n.janelaFim,
@@ -243,6 +254,17 @@ export async function editarParada(db: BancoPg, usuarioId: string, paradaId: str
       .where(eq(parada.id, paradaId));
     return true;
   });
+}
+
+/** Onde o volume está no caminhão. Vale também na linha da empresa: quem carrega e procura é o motorista. */
+export async function guardarLugar(db: BancoPg, usuarioId: string, paradaId: string, lugar: Lugar): Promise<boolean> {
+  const minhas = db.select({ id: linha.id }).from(linha).where(noCelularDe(usuarioId));
+  const r = await db
+    .update(parada)
+    .set({ lugar: lugar || null })
+    .where(and(eq(parada.id, paradaId), inArray(parada.linhaId, minhas)))
+    .returning({ id: parada.id });
+  return r.length > 0;
 }
 
 export interface DiaFechado {

@@ -64,7 +64,7 @@ Meta: **do papel na mão ao "Iniciar" em menos de 3 minutos, com no máximo 6 to
 - Respeita fonte grande do sistema (layout não quebra com 130%).
 - Sem informação só por cor; sem gesto obrigatório escondido (todo gesto tem botão equivalente).
 - `prefers-reduced-motion` respeitado; animações ≤ 250 ms, só `transform`/`opacity`.
-- Sem internet: faixa no topo "Sem sinal — suas marcações estão guardadas e serão enviadas". Links do Waze funcionam com coordenada salva.
+- Sem internet: faixa no topo "Sem sinal — suas marcações estão guardadas e serão enviadas". Links do Waze funcionam com coordenada salva. Recarregou sem rede: abre a linha do dia guardada no celular (ADR-013).
 
 ## 6. Testes de usabilidade com o motorista-piloto (obrigatórios por fase)
 
