@@ -134,3 +134,16 @@ Data: 29/12/2026 · Status: aceita (pedida pelo dono)
 **Limpeza e banco ativo:** `/api/faxina` roda uma vez por dia (cron da Vercel, grátis), só com o `CRON_SECRET`, e também a cada login. Usar o banco todo dia ajuda o Supabase grátis a não pausar; o Supabase não garante isso.
 **Consequências:** as consultas do serviço perguntam o papel uma vez, não por linha; sem isso, 90 dias de dados levavam mais de 10 segundos.
 **Gatilho para revisitar:** a empresa pedir integração com o sistema dela, comprovante de entrega ou prazo de guarda diferente.
+
+# ADR-015 · Painel do dono: resultado em número, frota e o que sobe para ele
+Data: 30/12/2026 · Status: aceita (pedida pelo dono)
+**Contexto:** quem responde pela empresa precisa ver o dia em poucos segundos, saber o que depende dele, acompanhar meses e não perder data de documento. As linhas somem depois de 90 dias (ADR-014).
+**Alternativas:** 1) Guardar só as contas de cada dia antes de apagar 2) Guardar as linhas por mais tempo 3) Ferramenta de relatório de fora
+**Critérios:** menos dado pessoal possível, a mesma conta em toda tela, rápido com um ano de dados, custo zero.
+**Decisão:** 1. Até 90 dias, os números saem das próprias linhas; a limpeza guarda antes em `resumo_dia` só quantidades por dia, cidade, tipo e motivo, sem cliente, endereço nem motorista. As duas partes usam a mesma função (`privado.conta_paradas`), então o passado não muda de valor quando vira resumo. O despachante resolve o dia a dia; só sobe ao dono o que passa de um limite (60 min sem marcar, 3 tentativas, 2 dias sem baixa, 30 dias para vencer). Os limites são escolha nossa e ainda não foram validados.
+**Frota:** veículo não é apagado, sai da frota. Um motorista por veículo e um veículo por motorista, garantido pelo banco.
+**Quem vê:** dono, tudo desta parte. Despachante, resultados, relatórios e frota, sem mudar nada e sem os documentos dos motoristas. Motorista, só as datas dele.
+**Privacidade:** do exame toxicológico só a data de vencimento, nunca o resultado. Sem ranking de motoristas: a página de cada um compara com a equipe nas mesmas cidades. Sem posição no mapa: "há 1h14 sem marcar" é a última marca. Quem sai da empresa devolve o veículo e as datas dos documentos somem; quem dirigia qual veículo fica 1 ano. O recado sai pelo WhatsApp de quem usa, e o app não guarda telefone.
+**Ameaças pensadas:** uma empresa ver a outra (políticas e conferência do papel dentro de cada função); despachante mudar frota ou ler documento (o banco recusa); veículo ou motorista de outra empresa no mesmo registro (chave composta e política); limpeza rodar duas vezes e contar em dobro (trava); motivo escrito à mão ficar para sempre no resumo (vira "Outro motivo"); planilha com texto que vira fórmula (apóstrofo na frente).
+**Consequências:** nomes de clientes com mais viagem perdida só existem para os últimos 90 dias. O app não serve como controle de jornada nem como comprovante fiscal.
+**Gatilho para revisitar:** o dono pedir limite próprio por empresa, faturamento ou combustível, ou a empresa passar de 30 motoristas.

@@ -8,6 +8,9 @@ import { exigirSessao } from "@/lib/auth";
 import { comoUsuario } from "@/lib/db/como-usuario";
 import { ApagarLinha } from "@/app/linha/apagar-linha";
 import { dataPorExtenso, diasFechados, guardadaAte, limparLinhasVencidas, linhaDeHoje, linhasAbertas, linhasDoDia, type LinhaDoDia } from "@/lib/linha/linha";
+import { meusVencimentos } from "@/lib/gestao/frota";
+import { NOME_DOCUMENTO, quandoVence } from "@/lib/gestao/regras";
+import { hojeEmBrasilia } from "@/lib/painel/regras";
 import { frasesDoDia } from "@/lib/rota/dia";
 import { sair } from "../entrar/acoes";
 import { FormSair } from "../entrar/form-sair";
@@ -62,12 +65,12 @@ async function Painel() {
   const primeiroNome = user.name.split(" ")[0];
   // A limpeza dos 3 dias roda aqui, só nas linhas de quem abriu. Se falhar, o Início abre igual.
   await comoUsuario(user.id, (db) => limparLinhasVencidas(db, user.id)).catch((e) => console.error("[limpeza] falha:", e instanceof Error ? e.message : "erro"));
-  const { hoje, enviadas, historico, abertas, empresas, esperando } = await comoUsuario(user.id, async (db) => {
+  const { hoje, enviadas, historico, abertas, empresas, esperando, vence } = await comoUsuario(user.id, async (db) => {
     const hoje = await linhaDeHoje(db, user.id);
     const empresas = await minhasEmpresas(db, user.id);
     const enviadas = empresas.length ? await linhasDoDia(db, user.id) : [];
     const naTela = [...(hoje ? [hoje.id] : []), ...enviadas.map((l) => l.id)];
-    return { hoje, enviadas, empresas, historico: await diasFechados(db, user.id), abertas: await linhasAbertas(db, user.id, naTela), esperando: await convitesEsperando(db) };
+    return { hoje, enviadas, empresas, historico: await diasFechados(db, user.id), abertas: await linhasAbertas(db, user.id, naTela), esperando: await convitesEsperando(db), vence: empresas.some((e) => e.papeis.includes("motorista")) ? await meusVencimentos(db, user.id, hojeEmBrasilia()) : [] };
   });
   const montar = podeMontarLinha(empresas.flatMap((e) => e.papeis), false);
   const dirige = empresas.some((e) => e.papeis.includes("motorista"));
@@ -83,11 +86,21 @@ async function Painel() {
           Falta {c.convidou ?? "a empresa"} confirmar que é você para liberar o acesso de {NOME_PAPEL[c.papel].toLowerCase()} da <strong>{c.empresa}</strong>.
         </p>
       ))}
+      {vence.map((v) => (
+        <p key={v.documento} className="rounded-lg border-2 p-4 text-corpo" style={{ borderColor: "var(--duvidoso-ink)", background: "var(--duvidoso-tint)", color: "var(--duvidoso-ink)" }}>
+          <strong>{NOME_DOCUMENTO[v.documento]}</strong> {quandoVence(v.vence, hojeEmBrasilia())}. Quando renovar, avise a empresa.
+        </p>
+      ))}
       {empresas
         .filter((e) => papeisQuePodeDar(e.papeis).length)
         .map((e) => (
           <div key={e.id} className="flex flex-col gap-3">
-            <Link href={`/painel/${e.id}`} className={botao(montar ? "secondary" : "primary")}>
+            {e.papeis.includes("responsavel") ? (
+              <Link href={`/gestao/${e.id}`} className={botao(montar ? "secondary" : "primary")}>
+                <span className="ml-btn__label">Painel da {e.nome}</span>
+              </Link>
+            ) : null}
+            <Link href={`/painel/${e.id}`} className={botao(montar || e.papeis.includes("responsavel") ? "secondary" : "primary")}>
               <span className="ml-btn__label">Linhas da {e.nome}</span>
             </Link>
             <Link href={`/pessoas/${e.id}`} className={botao("secondary")}>

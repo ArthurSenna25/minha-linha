@@ -18,6 +18,7 @@
     "conta:bloquear": "tsx --env-file=.env.local scripts/gerir-conta.ts bloquear",
     "conta:desbloquear": "tsx --env-file=.env.local scripts/gerir-conta.ts desbloquear",
     "teste:criar": "tsx --env-file=.env.local scripts/contas-de-teste.ts criar",
+    "teste:exemplo": "tsx --env-file=.env.local scripts/contas-de-teste.ts exemplo",
     "teste:apagar": "tsx --env-file=.env.local scripts/contas-de-teste.ts apagar",
     "ia:avaliar": "tsx --conditions=react-server --env-file=.env.local scripts/avaliar-ia.ts"
   },

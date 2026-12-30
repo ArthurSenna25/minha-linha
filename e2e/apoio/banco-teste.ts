@@ -12,7 +12,8 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import * as schema from "../../lib/db/schema";
 import { criarAuth } from "../../lib/auth/config";
 import { criarConta } from "../../lib/auth/conta";
-import { E2E, PROJETOS, usuarioAdmin, usuarioArrastar, usuarioBloqueio, usuarioConta, usuarioColega, usuarioConvidado, usuarioDespachante, usuarioDoDia, usuarioFotos, usuarioLinha, usuarioMapa, usuarioMotorista, usuarioRota, usuarioSemSinal } from "./dados";
+import { encherDeExemplo } from "../../lib/gestao/exemplo";
+import { E2E, PROJETOS, usuarioAdmin, usuarioArrastar, usuarioBloqueio, usuarioConta, usuarioColega, usuarioConvidado, usuarioDespachante, usuarioDoDia, usuarioDono, usuarioGestaoDespacho, usuarioFotos, usuarioLinha, usuarioMapa, usuarioMotorista, usuarioRota, usuarioSemSinal } from "./dados";
 
 /** Empresa já com gente dentro: o caminho do convite tem teste próprio em convite.spec. */
 async function empresaPronta(auth: ReturnType<typeof criarAuth>, db: ReturnType<typeof drizzle<typeof schema>>, projeto: string) {
@@ -27,6 +28,16 @@ async function empresaPronta(auth: ReturnType<typeof criarAuth>, db: ReturnType<
     const [u] = await db.select({ id: schema.usuario.id }).from(schema.usuario).where(eq(schema.usuario.username, usuario));
     await db.insert(schema.vinculo).values({ empresaId: e.id, usuarioId: u.id, papel });
   }
+}
+
+/** Empresa com seis meses de linhas, para o painel do dono. */
+async function empresaDoDono(auth: ReturnType<typeof criarAuth>, db: ReturnType<typeof drizzle<typeof schema>>, projeto: string) {
+  const [e] = await db.insert(schema.empresa).values({ nome: E2E.empresaDoDono }).returning({ id: schema.empresa.id });
+  for (const [usuario, nome, papel] of [[usuarioDono(projeto), "Dono Exemplo", "responsavel"], [usuarioGestaoDespacho(projeto), "Despacho Exemplo", "despachante"]] as const) {
+    const u = await criarConta(auth, { usuario, nome, senha: E2E.senha });
+    await db.insert(schema.vinculo).values({ empresaId: e.id, usuarioId: u.id, papel });
+  }
+  await encherDeExemplo(db, e.id, { sufixo: `.${projeto}` });
 }
 
 async function main() {
@@ -47,6 +58,7 @@ async function main() {
     await criarConta(auth, { usuario: usuarioConvidado(p), nome: "Motorista Convidado", senha: E2E.senha });
     await criarConta(auth, { usuario: usuarioArrastar(p), nome: "Arrastar Exemplo", senha: E2E.senha });
     await empresaPronta(auth, db, p);
+    await empresaDoDono(auth, db, p);
   }
 
   const server = new PGLiteSocketServer({ db: pg, port: E2E.portaBanco, host: "127.0.0.1", maxConnections: 10 });

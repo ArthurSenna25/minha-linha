@@ -62,7 +62,13 @@ async function Pessoas({ params }: { params: Promise<{ empresaId: string }> }) {
                 <li key={p.vinculoId} className={`flex min-h-16 items-center gap-2 py-2 pr-1 pl-4 ${cartao}`}>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-corpo-forte">
-                      {p.nome}
+                      {p.papel === "motorista" && !admin ? (
+                        <Link href={`/gestao/${empresa.id}/motorista/${encodeURIComponent(p.usuarioId)}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
+                          {p.nome}
+                        </Link>
+                      ) : (
+                        p.nome
+                      )}
                       {eu ? " (você)" : ""}
                     </span>
                     <span className="truncate text-apoio text-ink-muted">

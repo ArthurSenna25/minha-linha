@@ -30,7 +30,7 @@ function irPara(q: URLSearchParams, mudar: Record<string, string | null>, novo: 
   else window.history.replaceState(null, "", url);
 }
 
-export function Painel({ empresa, inicial, pendencias, hojeInicial }: { empresa: { id: string; nome: string }; inicial: DiaPainel; pendencias: Pendencias; hojeInicial: string }) {
+export function Painel({ empresa, dono, inicial, pendencias, hojeInicial }: { empresa: { id: string; nome: string }; dono: boolean; inicial: DiaPainel; pendencias: Pendencias; hojeInicial: string }) {
   const [loja] = useState(() => new LojaDoPainel(empresa.id, inicial, servidor, pendencias));
   const e: Estado = useSyncExternalStore(loja.assinar, loja.ver, loja.ver);
   const [hoje, setHoje] = useState(hojeInicial);
@@ -194,7 +194,10 @@ export function Painel({ empresa, inicial, pendencias, hojeInicial }: { empresa:
           </button>
         </div>
         <nav className="pn-cab__nav" aria-label="Outras telas">
-          <Link href={`/pessoas/${empresa.id}`}>Pessoas</Link>
+          <Link href={`/gestao/${empresa.id}${dono ? "" : "/resultados"}`}>{dono ? "Gestão" : "Resultados"}</Link>
+          <Link href={`/pessoas/${empresa.id}`} className="pn-so-largo">
+            Pessoas
+          </Link>
           <Link href="/inicio">Início</Link>
         </nav>
       </header>

@@ -2,6 +2,7 @@
 import { z } from "zod";
 import { MAX_PARADAS, normalizarHora } from "@/lib/ia/esquema";
 import { volumesSchema } from "@/lib/linha/carga";
+import { paraCsv } from "@/lib/planilha";
 
 /** Até quantos dias à frente dá para montar linha. */
 export const DIAS_A_FRENTE = 7;
@@ -140,10 +141,12 @@ export function diasDoPainel(hoje: string): { data: string; nome: string }[] {
 export const proximaSaida = (hoje: string) => diasDoPainel(hoje).at(-1)!.data;
 
 const SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+/** "terça, 5/1". */
+export const semanaEDia = (data: string) => `${SEMANA[new Date(`${data}T12:00:00Z`).getUTCDay()]}, ${Number(data.slice(8))}/${Number(data.slice(5, 7))}`;
 /** "hoje", "amanhã", "ontem" ou "terça, 5/1". */
 export function nomeDoDia(data: string, hoje: string): string {
   const perto = { [hoje]: "hoje", [somarDias(hoje, 1)]: "amanhã", [somarDias(hoje, -1)]: "ontem" }[data];
-  return perto ?? `${SEMANA[new Date(`${data}T12:00:00Z`).getUTCDay()]}, ${Number(data.slice(8))}/${Number(data.slice(5, 7))}`;
+  return perto ?? semanaEDia(data);
 }
 export const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -221,12 +224,7 @@ export function planilhaDoDia(m: MotoristaPainel, data: string, hoje: string): s
     p.baixa ? "Sim" : "",
   ]);
   const titulos = ["Data", "Motorista", "Parada", "Tipo", "Cliente", "Endereço", "Cidade", "Nota ou conhecimento", "Volumes", "Situação", "Motivo", "Marcada às", "Tentativa", "Destino", "Baixa"];
-  // Texto que começa com =, +, - ou @ viraria fórmula na planilha: o apóstrofo segura.
-  const celula = (v: string | number) => {
-    const t = typeof v === "string" && /^[\s]*[=+\-@]/.test(v) ? `'${v}` : String(v);
-    return /[";\n\r]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
-  };
-  return "\uFEFF" + [titulos, ...linhas].map((l) => l.map(celula).join(";")).join("\r\n");
+  return paraCsv(titulos, linhas);
 }
 
 /** Como está o dia de quem recebeu linha, para o fim do dia. */

@@ -1,6 +1,6 @@
 # PROGRESS — Minha Linha (manter ≤ 40 linhas; o Claude lê só isto ao retomar)
 
-**Nível:** N4 + IA (ADR-011) · **Fase atual:** piloto (ajustes do motorista) · **Atualizado:** 29/12/2026
+**Nível:** N4 + IA (ADR-011) · **Fase atual:** piloto (ajustes do motorista) · **Atualizado:** 30/12/2026
 
 ## Feito
 - Planejamento: PLANO-MESTRE, PRODUCT, ADRS, UX-E-USABILIDADE, prompts.
@@ -220,6 +220,13 @@
 - Verificado: lint, tipos, Vitest, build, 35 e2e (Chromium 390) e o painel também em 360; telas em celular, tablet e PC.
 - NÃO verificado: aparelho real, WebKit, planilha aberta no Excel, e se o toque diário basta para o Supabase não pausar.
 
+## Painel do dono (30/12) — ADR-015, fases 1 a 3
+- `/gestao/[empresa]`: Hoje (o que precisa dele, linhas do dia, recado pelo WhatsApp), Pendências (3 tentativas ou mais vêm para ele), Resultados (período, tipo, gráfico, motivos, cidades, clientes), página do motorista, Frota (veículos, com quem está, vencimentos) e Relatórios (texto, planilha, papel). Regras em `lib/gestao`.
+- Migração 0010: `veiculo`, `uso_veiculo`, `vencimento`, `resumo_dia` e as funções `privado.*` do painel. Próxima livre: 0011.
+- `pnpm teste:exemplo` enche a empresa de teste com dados inventados a partir de hoje; rodar de novo no dia de mostrar. `pnpm teste:apagar` tira tudo.
+- Verificado: lint, tipos, 309 Vitest, build, e2e no Chromium 360, 390 e 1366 (painel do dono, despachante, convite, início, conta); telas conferidas em 390, 820, 1366 e 1920. Postgres 16 com 98 mil paradas: cada leitura até 21 ms; limpeza e volta da migração testadas.
+- NÃO verificado: celular real, iPhone/WebKit, impressão em papel, WhatsApp de verdade, limites com uma empresa de verdade.
+- Falta: regras por empresa (limites), histórico e privacidade (fase 4).
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).
@@ -241,6 +248,6 @@
 ## Mudanças de escopo aprovadas
 - —
 ## Backlog
-- Linhas próprias de quem parou de abrir o app continuam no banco (a limpeza de 90 dias é só da empresa) · Painel do gestor · janelas de horário (Route Planner do Geoapify ou VROOM) · foto do canhoto · comando de voz "próxima" · app nativo/geofence · multi-empresa.
+- Linhas próprias de quem parou de abrir o app continuam no banco (a limpeza de 90 dias é só da empresa) · janelas de horário (Route Planner do Geoapify ou VROOM) · foto do canhoto · comando de voz "próxima" · app nativo/geofence · multi-empresa.
 ## Consumo
 - —

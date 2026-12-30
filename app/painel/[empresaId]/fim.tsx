@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { textoDaCarga } from "@/lib/linha/carga";
+import { baixarCsv, nomeDeArquivo } from "@/lib/planilha";
 import type { LojaDoPainel } from "@/lib/painel/loja";
 import { DESTINO, DIAS_GUARDADOS, diasDoPainel, maiuscula, nomeDoDia, paraResolver, planilhaDoDia, proximaSaida, situacaoNoFim, somarDias, textoDoDestino, type LinhaPainel, type MotoristaPainel, type NaBase, type ParadaPainel, type ParaOnde, type Pendencias } from "@/lib/painel/regras";
 import { Antes, EscolherMotorista, Situacao, Tipo, Vez } from "./linha";
@@ -89,14 +90,6 @@ interface FimProps {
   ocupado: boolean;
 }
 
-function baixarPlanilha(m: MotoristaPainel, data: string, hoje: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([planilhaDoDia(m, data, hoje)], { type: "text/csv;charset=utf-8" }));
-  a.download = `linha-${data}-${m.nome.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-}
-
 /** O relatório de um motorista: o que foi feito, o que falta resolver e a baixa. Ou o que está parado na base. */
 export function Fim({ loja, hoje, data, motorista, base, colegas, ocupado }: FimProps) {
   const [forca, setForca] = useState(false);
@@ -149,7 +142,7 @@ export function Fim({ loja, hoje, data, motorista, base, colegas, ocupado }: Fim
           </p>
         </div>
         <div className="pn-tit__acoes">
-          <button type="button" className="pn-b" onClick={() => baixarPlanilha(motorista, data, hoje)}>
+          <button type="button" className="pn-b" onClick={() => baixarCsv(`linha-${data}-${nomeDeArquivo(nome)}`, planilhaDoDia(motorista, data, hoje))}>
             Baixar planilha
           </button>
         </div>

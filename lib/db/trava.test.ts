@@ -28,8 +28,10 @@ const par = (rua: string) => ({ ...paradaVazia(), endereco: rua, cidade: "Lins" 
 /** Tabelas com dado de motorista e a coluna que diz de quem é. */
 const DO_DONO = { linha: "usuario_id", parada: "linha_id", evento: "linha_id", endereco_salvo: "usuario_id", uso_api: "usuario_id" } as const;
 const DO_LOGIN = ["sessao", "conta", "verificacao", "limite_tentativa", "evento_seguranca"];
-/** Empresas e papéis: as regras têm teste próprio em lib/acesso/acesso.test.ts e lib/painel/fim.test.ts. */
-const DA_EMPRESA = ["empresa", "vinculo", "link_acesso", "servico"];
+/** Só o banco escreve e só uma função dele lê (ADR-015). */
+const DO_BANCO = ["resumo_dia"];
+/** Empresas e papéis: as regras têm teste próprio em lib/acesso/acesso.test.ts, lib/painel/fim.test.ts e lib/gestao/gestao.test.ts. */
+const DA_EMPRESA = ["empresa", "vinculo", "link_acesso", "servico", "veiculo", "uso_veiculo", "vencimento"];
 const linhas: Record<string, string> = {};
 
 /** Tudo que o motorista faz no dia, passando pela trava. Também prova que as permissões bastam. */
@@ -73,7 +75,7 @@ const recusado = async (p: Promise<unknown>, motivo: RegExp) => {
 describe("trava por usuário no banco", () => {
   it("toda tabela está classificada: do motorista, do login, da empresa ou compartilhada", async () => {
     const r = await pg.query<{ t: string }>(`select tablename t from pg_tables where schemaname = 'public' order by 1`);
-    expect(r.rows.map((x) => x.t)).toEqual([...Object.keys(DO_DONO), ...DO_LOGIN, ...DA_EMPRESA, "usuario", "geo_cache"].sort());
+    expect(r.rows.map((x) => x.t)).toEqual([...Object.keys(DO_DONO), ...DO_LOGIN, ...DO_BANCO, ...DA_EMPRESA, "usuario", "geo_cache"].sort());
   });
 
   it.each(Object.entries(DO_DONO))("%s: consulta sem filtro só traz o que é dele", async (tabela, coluna) => {
@@ -106,7 +108,7 @@ describe("trava por usuário no banco", () => {
     await recusado(como("u1", (d) => d.update(schema.parada).set({ linhaId: linhas.u2 })), rls);
   });
 
-  it.each(DO_LOGIN)("%s (login) é fechada para as telas do motorista", async (tabela) => {
+  it.each([...DO_LOGIN, ...DO_BANCO])("%s é fechada para as telas do motorista", async (tabela) => {
     await recusado(contar("u1", tabela), /permission denied/);
   });
 
