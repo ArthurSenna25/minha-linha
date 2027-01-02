@@ -1,7 +1,7 @@
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
-function perguntarOculto(pergunta: string): Promise<string> {
+export function perguntarOculto(pergunta: string): Promise<string> {
   let mudo = false;
   const saida = new Writable({
     write(chunk, _enc, cb) {

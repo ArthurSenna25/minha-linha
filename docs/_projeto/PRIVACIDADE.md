@@ -21,6 +21,7 @@ Texto escrito por quem desenvolve, **sem revisão de advogado**. Revisar antes d
 | Quem dirigiu qual veículo | multa e sinistro | legítimo interesse da empresa | 1 ano após devolver | `privado.limpar_dados_da_empresa()` |
 | Vencimento de CNH, toxicológico e curso (só a data) | avisar o vencimento | obrigação legal da empresa | até sair da empresa | gatilho `solta_frota` |
 | Convite não aceito | convidar | legítimo interesse | 30 dias após vencer | `faxina()` |
+| Cópia de segurança cifrada (tudo, menos sessões) | recuperar o banco | legítimo interesse (segurança) | 30 dias; some quando a próxima é feita | `scripts/copia.ts` |
 | Foto e áudio da lista | ler a lista | consentimento | não são gravados | `/api/extrair` |
 
 ## Quem recebe
@@ -35,6 +36,9 @@ Texto escrito por quem desenvolve, **sem revisão de advogado**. Revisar antes d
 
 ## Direitos
 Cópia (`/api/meus-dados`), autorização da IA e exclusão ficam em `/ajustes/privacidade`. Correção e pedido de cliente de entrega vêm pelo contato da página (`CONTATO_PRIVACIDADE`).
+
+## Cópia de segurança
+Fica só no computador de quem mantém o app. Ao restaurar, excluir de novo quem pediu exclusão depois da data da cópia. Se parar de fazer cópias, apagar a pasta à mão.
 
 ## Em aberto
 1. Os termos do Gemini grátis dizem para não enviar dado pessoal. A autorização do motorista não cobre o cliente da entrega. Decidir antes de uma empresa usar.

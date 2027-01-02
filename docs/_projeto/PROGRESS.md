@@ -237,6 +237,11 @@
 - De passagem: `text-corpo-forte` não existia no Tailwind, e os subtítulos do app inteiro saíam sem destaque.
 - Verificado: lint, tipos, Vitest, build, e2e no Chromium 360 e 390; telas conferidas em 360, 390 e 1280. Postgres 16 com dono sem superusuário, 3 mil contas e 300 mil eventos: leituras até 72 ms; ida, volta e ida de novo da migração.
 - NÃO verificado: celular real, iPhone/WebKit, aplicativo de senhas de verdade, WhatsApp de verdade, produção.
+
+## Cópia de segurança (02/01/2027) — ADR-017
+- `pnpm banco:copia` (fazer uma por semana), `pnpm banco:conferir -- --arquivo X`, `pnpm banco:restaurar -- --arquivo X` (banco vazio em `RESTAURAR_URL`). Código em `lib/db/copia.ts`. Sem migração e sem dependência nova.
+- Verificado no Postgres 16: 313 mil linhas copiadas em 4 s e restauradas em 9 s num banco vazio, com contagem igual; recusa banco com dados, senha errada e arquivo mexido.
+- NÃO verificado: rodar no Windows e contra o Supabase.
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).

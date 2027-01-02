@@ -161,3 +161,14 @@ Data: 02/01/2027 · Status: aceita (pedida pelo dono)
 **Consequências:** quem manda o link pelo WhatsApp precisa ter certeza de com quem fala. Linha própria esquecida some depois de 90 dias. A limpeza roda só uma vez por dia. Os valores novos do tipo de evento ficam no banco mesmo se a migração for desfeita.
 **Em aberto:** os termos do Gemini grátis pedem para não enviar dado pessoal, e a lista tem nome e endereço de cliente. A autorização do motorista não fala pelo cliente. Antes de uma empresa usar de verdade: IA paga, outro serviço ou leitura desligada para contas de empresa.
 **Gatilho para revisitar:** gestor pedir segundo código, e-mail ou telefone passar a ser cadastrado, ou a primeira empresa de verdade.
+
+# ADR-017 · Cópia de segurança cifrada no computador do dono
+Data: 02/01/2027 · Status: aceita (pedida pelo dono)
+**Contexto:** o Supabase grátis não dá cópia para baixar. Um erro nosso ou a perda do projeto levaria tudo.
+**Alternativas:** 1) Script do projeto que lê o banco e grava um arquivo cifrado no computador do dono 2) `pg_dump` com uma ferramenta de cifra 3) Guardar no GitHub Actions ou num serviço de arquivos
+**Critérios:** custo zero, nada instalado além do projeto, dado de cliente nunca fora do computador do dono sem cifra, restauração testada de verdade.
+**Decisão:** 1. `pnpm banco:copia` lê tudo num instante só, cifra com AES-256-GCM (chave tirada da senha por scrypt), lê de volta para conferir e guarda em `dados-reais/copias`, fora do git. `pnpm banco:restaurar` só aceita banco vazio, com as mesmas migrações, e usa `RESTAURAR_URL`, nunca a URL do app. O 2 exige instalar o cliente do Postgres na versão certa no Windows; o 3 deixaria dado pessoal num repositório público ou em mais um serviço.
+**Fica de fora:** sessões, links de senha, tentativas de login e o cache do mapa.
+**Ameaças pensadas:** notebook roubado (sem a senha o arquivo não abre); arquivo trocado ou estragado (o selo não confere); restaurar por cima do banco de verdade (recusa se houver qualquer linha); conta excluída voltar pela cópia (cópia some em 30 dias, e quem restaura exclui de novo quem pediu depois dela).
+**Consequências:** a cópia só existe se alguém rodar o comando, e as antigas são apagadas quando uma nova é feita. Senha perdida, cópia perdida. O `BETTER_AUTH_SECRET` não vai junto: sem ele, só o segundo código precisa ser ligado de novo.
+**Gatilho para revisitar:** primeira empresa de verdade (cópia automática e guardada em outro lugar) ou banco acima de 200 MB.

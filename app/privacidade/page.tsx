@@ -116,6 +116,7 @@ export default function PrivacidadePage() {
             "Registro de segurança: 6 meses.",
             "Qual veículo esteve com você: 1 ano depois de devolver. Vencimentos: até você sair da empresa.",
             "Conta: até você excluir.",
+            "Cópia de segurança, trancada com senha: 30 dias. O que você excluir some dela nesse prazo.",
           ]}
         />
       </Parte>
