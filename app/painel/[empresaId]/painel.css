@@ -38,7 +38,7 @@
 .pn-b:disabled { background: var(--surface-sunken); color: var(--ink-muted); border: 2px dashed var(--border); cursor: not-allowed; }
 .pn-b[aria-pressed="true"] { background: var(--surface-sunken); }
 .pn-seg { display: inline-flex; background: var(--surface-raised); border: 2px solid var(--border); border-radius: 11px; padding: 2px; }
-.pn-seg button { flex: 1; min-height: 42px; padding: 0 14px; border-radius: 7px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.pn-seg button { flex: 1; min-height: 44px; padding: 0 14px; border-radius: 7px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pn-seg button[aria-pressed="true"] { background: var(--action); color: var(--on-action); }
 .pn-campo { width: 100%; border: 2px solid var(--border); border-radius: 10px; background: var(--surface-raised); color: var(--ink); padding: 9px 11px; min-height: 46px; font-size: 16px; font-weight: 400; }
 textarea.pn-campo { resize: vertical; line-height: 1.4; white-space: pre; overflow: auto; }
@@ -223,6 +223,10 @@ textarea.pn-campo { resize: vertical; line-height: 1.4; white-space: pre; overfl
 .pn-previa small { color: var(--ink-muted); font-size: 14px; }
 
 /* Tablet: motoristas em faixa no alto, linha embaixo, parada em gaveta. */
+/* No celular o nome da empresa precisa do espaço; Pessoas segue no Início e em "Mais". */
+@container pn (max-width: 639px) {
+  .pn-cab__nav .pn-so-largo { display: none; }
+}
 @container pn (min-width: 640px) {
   .pn[data-vista] :is(.pn-mots, .pn-lin) { display: flex; }
   .pn[data-vista] .pn-cab__volta { display: none; }

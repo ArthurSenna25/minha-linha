@@ -27,6 +27,10 @@ export const usuarioDespachante = (projeto: string) => `despacho.${sufixo(projet
 export const usuarioDoDia = (projeto: string) => `dodia.${sufixo(projeto)}`;
 export const usuarioColega = (projeto: string) => `colega.${sufixo(projeto)}`;
 
+/** Painel do dono: outra empresa, cheia de dados inventados. */
+export const usuarioDono = (projeto: string) => `dono.${sufixo(projeto)}`;
+export const usuarioGestaoDespacho = (projeto: string) => `gestao.${sufixo(projeto)}`;
+
 export const E2E = {
   portaApp: 3100,
   portaBanco: 5544,
@@ -34,6 +38,7 @@ export const E2E = {
   secret: "segredo-so-de-teste-e2e-0123456789abcdef",
   nomeMotorista: "Motorista Exemplo",
   empresa: "Expresso Exemplo",
+  empresaDoDono: "Transportes Exemplo",
   senha: "senha-exemplo-123",
   senhaNova: "girassol canoa tijolo 82",
 } as const;

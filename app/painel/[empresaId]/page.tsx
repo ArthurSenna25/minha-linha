@@ -28,7 +28,7 @@ async function Conteudo({ params, searchParams }: PageProps<"/painel/[empresaId]
     return { empresa, dia: await lerDia(db, empresa.id, data), pendencias: await lerPendencias(db, empresa.id, hoje) };
   });
   if (!d) notFound();
-  return <Painel empresa={{ id: d.empresa.id, nome: d.empresa.nome }} inicial={d.dia} pendencias={d.pendencias} hojeInicial={hoje} />;
+  return <Painel empresa={{ id: d.empresa.id, nome: d.empresa.nome }} dono={d.empresa.papeis.includes("responsavel")} inicial={d.dia} pendencias={d.pendencias} hojeInicial={hoje} />;
 }
 
 export default function PainelPage(props: PageProps<"/painel/[empresaId]">) {

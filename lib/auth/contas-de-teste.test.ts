@@ -9,7 +9,7 @@ import { salvarLinha } from "@/lib/linha/linha";
 import { paradaVazia } from "@/lib/ia/esquema";
 import { criarAuth, type Auth } from "./config";
 import { criarConta } from "./conta";
-import { apagarContasDeTeste, CONTAS_TESTE, criarContasDeTeste, EMPRESA_TESTE } from "./contas-de-teste";
+import { apagarContasDeTeste, CONTAS_TESTE, criarContasDeTeste, EMPRESA_TESTE, exemploNaEmpresaDeTeste } from "./contas-de-teste";
 
 let pg: PGlite;
 let db: ReturnType<typeof drizzle<typeof schema>>;
@@ -61,6 +61,26 @@ describe("contas de teste", () => {
     expect((await pg.query("select id from linha")).rows).toEqual([{ id: minha }]);
     expect(await apagarContasDeTeste(db)).toEqual({ contas: 0, empresas: 0 });
   });
+
+  it("exemplo: enche a empresa, refaz sem duplicar, respeita linha montada à mão e sai inteiro", async () => {
+    await expect(exemploNaEmpresaDeTeste(db)).rejects.toThrow("teste:criar");
+    await criarContasDeTeste(auth, db, senhas);
+    await pg.exec(`insert into linha (usuario_id, data, empresa_id, criada_por) select '${await idDe("teste.motorista")}', current_date, id, '${await idDe("teste.despachante")}' from empresa`);
+    const r = await exemploNaEmpresaDeTeste(db);
+    expect(r.linhas).toBeGreaterThan(300);
+    const antes = [await total("parada"), await total("servico"), await total("veiculo"), await total("vencimento"), await total("usuario")];
+    // A limpeza diária passa no meio: refazer não pode somar o resumo dela aos mesmos dias.
+    await pg.exec("select privado.limpar_dados_da_empresa()");
+    expect(await total("resumo_dia")).toBeGreaterThan(0);
+    expect(await exemploNaEmpresaDeTeste(db)).toEqual(r);
+    expect([await total("parada"), await total("servico"), await total("veiculo"), await total("vencimento"), await total("usuario")]).toEqual(antes);
+    expect(await total("resumo_dia")).toBe(0);
+    expect(await total("linha")).toBe(r.linhas + 1);
+    // Quem é de exemplo não tem senha: ninguém entra com essas contas.
+    expect(await total("conta")).toBe(5);
+    expect(await apagarContasDeTeste(db)).toEqual({ contas: 8, empresas: 1 });
+    expect([await total("usuario"), await total("linha"), await total("servico"), await total("veiculo"), await total("uso_veiculo"), await total("vencimento"), await total("resumo_dia")]).toEqual([1, 0, 0, 0, 0, 0, 0]);
+  }, 60_000);
 
   it("com gente de verdade na empresa de teste, ou o contrário, para sem apagar nada", async () => {
     await criarContasDeTeste(auth, db, senhas);

@@ -30,7 +30,12 @@ export const podeMontarLinha = (meus: readonly Papel[], administrador: boolean) 
 /** O que a empresa vê e não vê, mostrado antes de aceitar. */
 export const AVISO_PAPEL: Record<Papel, { ve: string[]; naoVe: string[] }> = {
   motorista: {
-    ve: ["Seu nome e seu usuário", "As linhas que ela mandar para você e o que você marcar nelas"],
+    ve: [
+      "Seu nome e seu usuário",
+      "As linhas que ela mandar para você, o que você marcar nelas e os resultados delas",
+      "O veículo da empresa que está com você",
+      "O vencimento da sua CNH, do exame toxicológico e de curso, se o responsável anotar (só a data; você também vê)",
+    ],
     naoVe: ["As linhas que você montar sozinho", "De onde você sai e onde você está", "Sua senha"],
   },
   despachante: { ve: ["Seu nome e seu usuário", "O que você fizer nas telas da empresa, com data e hora"], naoVe: ["Sua senha"] },

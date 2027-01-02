@@ -16,6 +16,7 @@ import {
   check,
   date,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -28,6 +29,7 @@ import {
   text,
   time,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -48,6 +50,10 @@ export const qualidadeGeo = pgEnum("qualidade_geo", ["exata", "aproximada", "con
 /** Onde ficou o que o motorista não fez e não vai para outra linha. */
 export const destinoServico = pgEnum("destino_servico", ["base", "remetente"]);
 export const papelEmpresa = pgEnum("papel_empresa", ["motorista", "despachante", "responsavel"]);
+export const situacaoVeiculo = pgEnum("situacao_veiculo", ["rodando", "oficina"]);
+/** Do que se guarda só a data em que vence: nunca número, arquivo ou resultado de exame. */
+export const documentoVencimento = pgEnum("documento_vencimento", ["cnh", "toxicologico", "curso", "licenciamento", "tacografo", "seguro", "revisao"]);
+export const situacaoResumo = pgEnum("situacao_resumo", ["feita", "nao_deu", "sem_marcar"]);
 export const tipoEventoSeguranca = pgEnum("tipo_evento_seguranca", [
   "entrou",
   "entrada_recusada",
@@ -541,6 +547,122 @@ export const linkAcesso = pgTable(
     index("link_acesso_aceito_idx").on(t.aceitoPor),
     check("link_acesso_nome", sql`length(${t.nome}) between 1 and 80`),
   ],
+).enableRLS();
+
+// ---------- Painel do dono (ADR-015) ----------
+
+/** Empresas em que quem está usando é o responsável. Também perguntado uma vez por consulta. */
+const respondo = (empresaId: AnyPgColumn) => sql`${empresaId} = any ((select privado.empresas_que_respondo())::uuid[])`;
+/** Só quem dirige para a empresa hoje recebe veículo ou vencimento dela. */
+const daEquipe = (empresaId: AnyPgColumn, usuarioId: AnyPgColumn) => sql`(${usuarioId} is null or privado.dirige(${empresaId}, ${usuarioId}))`;
+
+export const veiculo = pgTable(
+  "veiculo",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    empresaId: uuid("empresa_id")
+      .notNull()
+      .references(() => empresa.id, { onDelete: "cascade" }),
+    placa: text().notNull(),
+    tipo: text().notNull(),
+    situacao: situacaoVeiculo().notNull().default("rodando"),
+    /** Vendido ou devolvido. Continua guardado para saber quem dirigia o quê. */
+    saiuEm: timestamp("saiu_em", { withTimezone: true }),
+    criadoEm: timestamp("criado_em", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Quem despacha vê a frota; só o responsável muda.
+    pgPolicy("veiculo_ver", { for: "select", to: appWeb, using: meuDespacho(t.empresaId) }),
+    pgPolicy("veiculo_criar", { for: "insert", to: appWeb, withCheck: respondo(t.empresaId) }),
+    pgPolicy("veiculo_mudar", { for: "update", to: appWeb, using: sql`${t.saiuEm} is null and ${respondo(t.empresaId)}`, withCheck: respondo(t.empresaId) }),
+    uniqueIndex("veiculo_placa_uq").on(t.empresaId, t.placa).where(sql`${t.saiuEm} is null`),
+    // Alvo das ligações abaixo: o veículo é sempre da mesma empresa de quem aponta para ele.
+    unique("veiculo_empresa_uq").on(t.id, t.empresaId),
+    check("veiculo_placa", sql`${t.placa} ~ '^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$'`),
+    check("veiculo_tipo", sql`length(${t.tipo}) between 1 and 40`),
+  ],
+).enableRLS();
+
+/** Quem dirigia qual veículo, desde e até quando. Encerrado, some depois de um ano (faxina). */
+export const usoVeiculo = pgTable(
+  "uso_veiculo",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    empresaId: uuid("empresa_id").notNull(),
+    veiculoId: uuid("veiculo_id").notNull(),
+    usuarioId: text("usuario_id")
+      .notNull()
+      .references(() => usuario.id, { onDelete: "cascade" }),
+    desde: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    ate: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({ name: "uso_veiculo_veiculo_fk", columns: [t.veiculoId, t.empresaId], foreignColumns: [veiculo.id, veiculo.empresaId] }).onDelete("cascade"),
+    pgPolicy("uso_veiculo_ver", { for: "select", to: appWeb, using: meuDespacho(t.empresaId) }),
+    pgPolicy("uso_veiculo_dar", { for: "insert", to: appWeb, withCheck: sql`${t.ate} is null and ${respondo(t.empresaId)} and ${daEquipe(t.empresaId, t.usuarioId)}` }),
+    pgPolicy("uso_veiculo_encerrar", { for: "update", to: appWeb, using: sql`${t.ate} is null and ${respondo(t.empresaId)}`, withCheck: sql`${t.ate} is not null and ${respondo(t.empresaId)}` }),
+    // Um motorista por veículo e um veículo por motorista de cada vez.
+    uniqueIndex("uso_veiculo_ativo_uq").on(t.veiculoId).where(sql`${t.ate} is null`),
+    uniqueIndex("uso_veiculo_motorista_uq").on(t.empresaId, t.usuarioId).where(sql`${t.ate} is null`),
+    index("uso_veiculo_usuario_idx").on(t.usuarioId),
+    check("uso_veiculo_periodo", sql`${t.ate} is null or ${t.ate} >= ${t.desde}`),
+  ],
+).enableRLS();
+
+/** Quando vence cada documento de motorista ou de veículo. Some quando a pessoa sai da empresa (gatilho vinculo_solta_frota). */
+export const vencimento = pgTable(
+  "vencimento",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    empresaId: uuid("empresa_id")
+      .notNull()
+      .references(() => empresa.id, { onDelete: "cascade" }),
+    veiculoId: uuid("veiculo_id"),
+    usuarioId: text("usuario_id").references(() => usuario.id, { onDelete: "cascade" }),
+    documento: documentoVencimento().notNull(),
+    vence: date().notNull(),
+  },
+  (t) => [
+    foreignKey({ name: "vencimento_veiculo_fk", columns: [t.veiculoId, t.empresaId], foreignColumns: [veiculo.id, veiculo.empresaId] }).onDelete("cascade"),
+    pgPolicy("vencimento_ver", { for: "select", to: appWeb, using: respondo(t.empresaId) }),
+    // Documento de motorista: só o responsável e o próprio. Quem despacha vê só os dos veículos.
+    pgPolicy("vencimento_veiculo_ver", { for: "select", to: appWeb, using: sql`${t.veiculoId} is not null and ${meuDespacho(t.empresaId)}` }),
+    pgPolicy("vencimento_meu_ver", { for: "select", to: appWeb, using: sql`${t.usuarioId} = ${EU}` }),
+    pgPolicy("vencimento_anotar", { for: "insert", to: appWeb, withCheck: sql`${respondo(t.empresaId)} and ${daEquipe(t.empresaId, t.usuarioId)}` }),
+    pgPolicy("vencimento_mudar", { for: "update", to: appWeb, using: respondo(t.empresaId), withCheck: respondo(t.empresaId) }),
+    pgPolicy("vencimento_apagar", { for: "delete", to: appWeb, using: respondo(t.empresaId) }),
+    uniqueIndex("vencimento_veiculo_uq").on(t.veiculoId, t.documento).where(sql`${t.veiculoId} is not null`),
+    uniqueIndex("vencimento_motorista_uq").on(t.empresaId, t.usuarioId, t.documento).where(sql`${t.usuarioId} is not null`),
+    index("vencimento_usuario_idx").on(t.usuarioId),
+    check(
+      "vencimento_de_quem",
+      sql`(${t.usuarioId} is not null and ${t.veiculoId} is null and ${t.documento} in ('cnh', 'toxicologico', 'curso')) or (${t.veiculoId} is not null and ${t.usuarioId} is null and ${t.documento} in ('licenciamento', 'tacografo', 'seguro', 'revisao'))`,
+    ),
+  ],
+).enableRLS();
+
+/**
+ * O que sobra das linhas da empresa depois dos 90 dias: só contas por dia e cidade, sem cliente, sem endereço
+ * e sem motorista. Quem escreve é a limpeza; ninguém lê direto, só por `privado.resultado_por_dia`.
+ */
+export const resumoDia = pgTable(
+  "resumo_dia",
+  {
+    empresaId: uuid("empresa_id")
+      .notNull()
+      .references(() => empresa.id, { onDelete: "cascade" }),
+    data: date().notNull(),
+    cidade: text().notNull(),
+    tipo: tipoParada().notNull(),
+    situacao: situacaoResumo().notNull(),
+    motivo: text().notNull(),
+    n: integer().notNull(),
+    comHorario: integer("com_horario").notNull(),
+    noHorario: integer("no_horario").notNull(),
+    resolvidas: integer().notNull(),
+    diasResolver: integer("dias_resolver").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.empresaId, t.data, t.cidade, t.tipo, t.situacao, t.motivo] }), check("resumo_dia_n", sql`${t.n} > 0`)],
 ).enableRLS();
 
 // ---------- Cota e cache dos mapas (custo zero garantido) ----------

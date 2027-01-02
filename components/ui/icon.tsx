@@ -23,6 +23,13 @@ const ICONES = {
   subir: "M12 19V5 M6 11l6-6 6 6",
   descer: "M12 5v14 M6 13l6 6 6-6",
   voltar: "M19 12H5 M11 6l-6 6 6 6",
+  hoje: "M4 5h16v15H4z M4 10h16 M8 3v4 M16 3v4 M9 15l2 2 4-4",
+  grafico: "M4 20h16 M7 20v-6 M12 20V8 M17 20V4",
+  caminhao: "M2 6h12v10H2z M14 10h4l4 3v3h-8z M6.5 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M17.5 19.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  pessoas: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20a6.5 6.5 0 0 1 13 0 M16 4.5a3.5 3.5 0 0 1 0 6.5 M18 14a6.5 6.5 0 0 1 3.5 6",
+  folha: "M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6 M9 16h6",
+  menu: "M4 6h16 M4 12h16 M4 18h16",
+  casa: "M3 11l9-8 9 8 M6 9v11h12V9",
   depois: "M12 7v5l3 2 M20.5 12a8.5 8.5 0 1 1-2.5-6 M18 2.5v3.5h-3.5",
 } as const;
 

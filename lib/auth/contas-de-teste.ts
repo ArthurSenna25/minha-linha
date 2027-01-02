@@ -3,6 +3,7 @@ import { criarEmpresa } from "@/lib/acesso/acesso";
 import type { Papel } from "@/lib/acesso/regras";
 import type { BancoPg } from "@/lib/db";
 import { empresa, eventoSeguranca, linha, linkAcesso, servico, usuario, vinculo } from "@/lib/db/schema";
+import { contasDeExemplo, encherDeExemplo } from "@/lib/gestao/exemplo";
 import type { Auth } from "./config";
 import { criarAdministrador, criarConta } from "./conta";
 
@@ -37,6 +38,17 @@ export async function criarContasDeTeste(auth: Auth, db: BancoPg, senhas: Record
   });
 }
 
+/** Dados inventados na empresa de teste, para as telas do dono terem o que mostrar. Rodar de novo refaz a partir de hoje. */
+export async function exemploNaEmpresaDeTeste(db: BancoPg) {
+  const [e] = await db
+    .select({ id: empresa.id })
+    .from(empresa)
+    .innerJoin(usuario, eq(usuario.id, empresa.criadaPor))
+    .where(and(eq(empresa.nome, EMPRESA_TESTE), eq(usuario.username, "teste.admin")));
+  if (!e) throw new Error("Não achei a empresa de teste. Rode antes: pnpm teste:criar.");
+  return db.transaction((tx) => encherDeExemplo(tx, e.id));
+}
+
 /**
  * Apaga as contas de teste, as empresas criadas pelo administrador de teste e as linhas delas.
  * Para sem apagar nada se alguma conta de verdade estiver ligada a uma dessas empresas, ou se
@@ -44,7 +56,7 @@ export async function criarContasDeTeste(auth: Auth, db: BancoPg, senhas: Record
  */
 export async function apagarContasDeTeste(db: BancoPg) {
   return db.transaction(async (tx) => {
-    const contas = await tx.select({ id: usuario.id, usuario: usuario.username }).from(usuario).where(inArray(usuario.username, NOMES));
+    const contas = await tx.select({ id: usuario.id, usuario: usuario.username }).from(usuario).where(inArray(usuario.username, [...NOMES, ...contasDeExemplo().map((c) => c.usuario)]));
     if (!contas.length) return { contas: 0, empresas: 0 };
     const ids = contas.map((c) => c.id);
     const admin = contas.find((c) => c.usuario === "teste.admin")?.id;

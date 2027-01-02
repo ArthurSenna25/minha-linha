@@ -6,6 +6,7 @@
 .ml-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; box-sizing: border-box; min-height: var(--button-secondary); padding: 0 var(--space-5); border: 2px solid transparent; border-radius: var(--radius-md); font-size: 20px; line-height: 24px; font-weight: 700; cursor: pointer; transition: transform 120ms ease-out; -webkit-tap-highlight-color: transparent; }
 .ml-btn:focus-visible, .ml-card:focus-visible, .ml-sheet__close:focus-visible, .ml-field__voice:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .ml-btn:active, .ml-btn[data-pressed="true"] { transform: scale(0.98); }
+.ml-btn__label { text-align: center; }
 .ml-btn--primary { min-height: var(--button-primary); background: var(--action); color: var(--on-action); box-shadow: var(--shadow-2); }
 .ml-btn--primary:active, .ml-btn--primary[data-pressed="true"] { background: var(--action-pressed); }
 .ml-btn--secondary { background: var(--surface-raised); color: var(--ink); border-color: var(--border); }
