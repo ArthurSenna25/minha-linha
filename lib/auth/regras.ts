@@ -39,11 +39,16 @@ export const emailInterno = (usuario: string) => `${normalizarUsuario(usuario)}@
 /** A sessão acaba 90 dias depois do login, ou antes, com 30 dias sem usar o app. */
 export const SESSAO_MAX_SEG = 60 * 60 * 24 * 90;
 export const SESSAO_PARADA_MS = 1000 * 60 * 60 * 24 * 30;
-/** De quanto em quanto tempo o uso é anotado (evita gravar a cada tela). */
-export const SESSAO_ANOTA_MS = 1000 * 60 * 60 * 24;
-
 /** Limite de tentativas de trocar a senha (por conta). */
 export const LIMITE_TROCA_SENHA = { max: 5, janelaSeg: 15 * 60 } as const;
+
+/** Link de senha nova (ADR-016): uso único e curto, porque abre a conta de alguém. */
+export const LINK_SENHA_MIN = 60;
+export const LIMITE_LINK_SENHA = { criar: { max: 20, janelaSeg: 60 * 60 }, usar: { max: 10, janelaSeg: 15 * 60 } } as const;
+/** Segundo código: soma à trava do Better Auth (5 por tentativa, 10 seguidos). */
+export const LIMITE_CODIGO = { max: 10, janelaSeg: 15 * 60 } as const;
+/** Só os 6 números do aplicativo; qualquer outra coisa é tratada como código de reserva. */
+export const ehCodigoDoApp = (c: string) => /^\d{6}$/.test(c);
 
 /** Limites de tentativa de login (janela fixa). */
 export const LIMITE_LOGIN = {

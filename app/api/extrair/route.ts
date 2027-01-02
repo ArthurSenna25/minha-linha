@@ -1,7 +1,7 @@
 /**
  * Lê a lista do dia (texto, áudio ou fotos) e devolve as paradas para o
  * motorista conferir. Nada é salvo aqui: áudio e foto vivem só nesta chamada.
- * Ordem das travas: sessão → tamanho/formato → limite por usuário → cota do dia → IA.
+ * Ordem das travas: sessão → autorização → tamanho/formato → limite por usuário → cota do dia → IA.
  */
 import { podeMontar } from "@/lib/acesso/acesso";
 import { getLimitador, getSessao } from "@/lib/auth";
@@ -31,6 +31,9 @@ export async function POST(request: Request) {
   const usuarioId = sessao.user.id;
 
   if (!(await comoUsuario(usuarioId, (db) => podeMontar(db, sessao.user)))) return erro(403, MENSAGENS_IA.sessao);
+
+  // A tela pede antes; aqui é a trava: sem autorização, a lista não sai do app.
+  if (!sessao.user.iaAceitaEm) return erro(403, MENSAGENS_IA.semAutorizacao, true);
 
   const tamanho = Number(request.headers.get("content-length") ?? 0);
   if (tamanho > 4.5 * 1024 * 1024) return erro(413, MENSAGENS_IA.grande);

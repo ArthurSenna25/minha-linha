@@ -6,6 +6,7 @@ import { exigirSessao } from "@/lib/auth";
 import { comoUsuario } from "@/lib/db/como-usuario";
 import { lerLinha } from "@/lib/linha/linha";
 import { Conferencia } from "../../conferencia";
+import { IaAutorizada } from "../../nova/autorizar-ia";
 
 export const metadata: Metadata = { title: "Conferir paradas · Minha Linha" };
 
@@ -18,7 +19,11 @@ async function Editar({ params }: PageProps<"/linha/[id]/editar">) {
   // Confere o dono: linha de outro motorista dá "não encontrada".
   const l = await comoUsuario(user.id, (db) => lerLinha(db, user.id, id));
   if (!l) notFound();
-  return <Conferencia linhaId={l.id} inicial={l.paradas} chaveLocal={`ml:rascunho:${l.id}`} />;
+  return (
+    <IaAutorizada inicial={!!user.iaAceitaEm}>
+      <Conferencia linhaId={l.id} inicial={l.paradas} chaveLocal={`ml:rascunho:${l.id}`} />
+    </IaAutorizada>
+  );
 }
 
 export default function EditarPage(props: PageProps<"/linha/[id]/editar">) {

@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getAuth, getLimitador, getSessao } from "@/lib/auth";
+import { cancelarLinksDeSenha } from "@/lib/auth/conta";
 import { ipDoPedido, resumirErro } from "@/lib/auth/entrar";
 import { registrar } from "@/lib/auth/registro";
 import { LIMITE_TROCA_SENHA, MENSAGENS, SENHA_MAX } from "@/lib/auth/regras";
@@ -36,6 +37,7 @@ export async function trocarSenha(_: EstadoSenha, form: FormData): Promise<Estad
     const problema = await problemaDaSenha(nova, sessao.user.username ?? "");
     if (problema) return { erro: problema };
     await getAuth().api.changePassword({ body: { currentPassword: atual, newPassword: nova, revokeOtherSessions: true }, headers: h });
+    await cancelarLinksDeSenha(getDb(), id);
   } catch (e) {
     if (e instanceof APIError && e.body?.code === "INVALID_PASSWORD") {
       await registrar(getDb(), { tipo: "senha_recusada", ...quem });
@@ -53,6 +55,7 @@ export async function sairDeTodos() {
   const sessao = await getSessao();
   if (sessao) {
     const h = await headers();
+    await cancelarLinksDeSenha(getDb(), sessao.user.id);
     await getAuth().api.revokeSessions({ headers: h });
     await getAuth().api.signOut({ headers: h });
     await registrar(getDb(), { tipo: "saiu_de_todos", usuarioId: sessao.user.id, ip: ipDoPedido(h) });

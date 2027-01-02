@@ -61,6 +61,7 @@ async function Convite({ params }: { params: Promise<{ codigo: string }> }) {
       <section aria-label="O que a empresa vê" className="flex flex-col gap-4 rounded-lg border-2 border-border p-4">
         <Lista titulo="A empresa vai ver" itens={aviso.ve} icone="check" />
         <Lista titulo="A empresa não vê" itens={aviso.naoVe} icone="x" />
+        {sessao ? null : <p className="text-apoio text-ink-muted">Se você esquecer a senha, a empresa pode mandar um link para você criar outra. Sempre que isso acontecer, aparece no histórico da sua conta.</p>}
       </section>
       {sessao ? (
         <div className="flex flex-col gap-3">

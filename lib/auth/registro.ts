@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
-import { and, count, eq, gt, lt, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
-import { eventoSeguranca, limiteTentativa, sessao, usuario, type tipoEventoSeguranca } from "@/lib/db/schema";
+import { enderecoSalvo, eventoSeguranca, geoCache, limiteTentativa, linha, linkAcesso, linkSenha, sessao, usoApi, usuario, verificacao, type tipoEventoSeguranca } from "@/lib/db/schema";
+import { DIAS_LINHA_PROPRIA } from "@/lib/privacidade/regras";
 import { normalizarUsuario, SESSAO_PARADA_MS } from "./regras";
 
 export type TipoEvento = (typeof tipoEventoSeguranca.enumValues)[number];
@@ -33,14 +34,22 @@ export async function idDoUsuario(db: BancoPg, digitado: string): Promise<string
 }
 
 /**
- * Apaga o que já passou do prazo: sessões, registros de segurança e, depois de 90 dias, as linhas da empresa.
- * Roda junto com cada login e uma vez por dia (/api/faxina). Devolve false se algo falhou.
+ * Apaga o que já passou do prazo prometido em /privacidade. Uma vez por dia (/api/faxina). Devolve false se algo falhou.
  */
 export async function faxina(db: BancoPg): Promise<boolean> {
   try {
     await db.delete(sessao).where(lt(sessao.expiresAt, sql`now()`));
     await db.delete(limiteTentativa).where(lt(limiteTentativa.janelaInicio, sql`now() - interval '1 day'`));
     await db.delete(eventoSeguranca).where(lt(eventoSeguranca.criadoEm, sql`now() - interval '6 months'`));
+    await db.delete(verificacao).where(lt(verificacao.expiresAt, sql`now()`));
+    await db.delete(linkSenha).where(or(lt(linkSenha.expiraEm, sql`now() - interval '1 day'`), lt(linkSenha.usadoEm, sql`now() - interval '1 day'`)));
+    // Convite que ninguém aceitou tem o nome de uma pessoa que nem chegou a entrar.
+    await db.delete(linkAcesso).where(and(isNull(linkAcesso.aceitoPor), lt(linkAcesso.expiraEm, sql`now() - interval '30 days'`)));
+    // Linha própria some em 3 dias quando o motorista abre o app; aqui é a de quem parou de abrir.
+    await db.delete(linha).where(and(isNull(linha.empresaId), lt(linha.data, sql`(now() at time zone 'America/Sao_Paulo')::date - ${DIAS_LINHA_PROPRIA}::int`)));
+    await db.delete(geoCache).where(lt(geoCache.ultimoUsoEm, sql`now() - interval '90 days'`));
+    await db.delete(enderecoSalvo).where(lt(enderecoSalvo.criadoEm, sql`now() - interval '1 year'`));
+    await db.delete(usoApi).where(lt(usoApi.dia, sql`current_date - 90`));
     await db.execute(sql`select privado.limpar_dados_da_empresa()`);
     return true;
   } catch (erro) {

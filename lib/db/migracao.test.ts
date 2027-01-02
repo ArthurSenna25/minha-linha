@@ -16,8 +16,10 @@ const TABELAS = [
   "limite_tentativa",
   "linha",
   "link_acesso",
+  "link_senha",
   "parada",
   "resumo_dia",
+  "segundo_fator",
   "servico",
   "sessao",
   "uso_api",
@@ -54,6 +56,7 @@ describe("migração do banco (Postgres local, PGlite)", () => {
     const politicas = await pg.query<{ t: string; r: string }>(`select distinct tablename t, array_to_string(roles, ',') r from pg_policies where schemaname = 'public' order by 1`);
     expect(politicas.rows).toEqual(["empresa", "endereco_salvo", "evento", "evento_seguranca", "geo_cache", "linha", "link_acesso", "parada", "servico", "uso_api", "uso_veiculo", "usuario", "veiculo", "vencimento", "vinculo"].map((x) => ({ t: x, r: "app_web" })));
 
+    await desfazer(pg, "0011_acessos_e_privacidade.down.sql");
     await desfazer(pg, "0010_painel_do_dono.down.sql");
     await desfazer(pg, "0009_fim_do_dia.down.sql");
     await desfazer(pg, "0008_volumes_e_lugar.down.sql");

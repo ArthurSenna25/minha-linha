@@ -2,10 +2,12 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { username } from "better-auth/plugins/username";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
-import { conta, sessao, usuario, verificacao } from "@/lib/db/schema";
+import { conta, segundoFator, sessao, usuario, verificacao } from "@/lib/db/schema";
+import { hojeEmBrasilia } from "@/lib/painel/regras";
 import { MENSAGENS, normalizarUsuario, SENHA_MAX, SENHA_MIN, SESSAO_MAX_SEG, USUARIO_MAX, USUARIO_MIN } from "./regras";
 
 export const CODIGO_BLOQUEADA = "CONTA_BLOQUEADA";
@@ -30,7 +32,7 @@ export function criarAuth(db: BancoPg, { secret, baseURL }: OpcoesAuth) {
     baseURL,
     database: drizzleAdapter(db, {
       provider: "pg",
-      schema: { usuario, sessao, conta, verificacao },
+      schema: { usuario, sessao, conta, verificacao, segundoFator },
     }),
     user: {
       modelName: "usuario",
@@ -43,6 +45,9 @@ export function criarAuth(db: BancoPg, { secret, baseURL }: OpcoesAuth) {
         bloqueadoEm: { type: "date", required: false, input: false },
         administrador: { type: "boolean", required: false, defaultValue: false, input: false },
         criadaPorConvite: { type: "boolean", required: false, defaultValue: false, input: false },
+        privacidadeVersao: { type: "number", required: false, defaultValue: 0, input: false },
+        privacidadeEm: { type: "date", required: false, input: false },
+        iaAceitaEm: { type: "date", required: false, input: false },
       },
     },
     session: {
@@ -63,10 +68,16 @@ export function criarAuth(db: BancoPg, { secret, baseURL }: OpcoesAuth) {
     databaseHooks: {
       session: {
         create: {
-          // Roda depois de a senha conferir: conta bloqueada não ganha sessão.
+          // Roda depois de a senha conferir: conta bloqueada não ganha sessão. Uma ida só ao banco:
+          // confere o bloqueio e anota o dia do uso. IP e aparelho não são guardados (ADR-016).
           before: async (s) => {
-            const [u] = await db.select({ em: usuario.bloqueadoEm }).from(usuario).where(eq(usuario.id, s.userId));
-            if (u?.em) throw new APIError("FORBIDDEN", { message: MENSAGENS.bloqueada, code: CODIGO_BLOQUEADA });
+            const [u] = await db
+              .update(usuario)
+              .set({ ultimoUsoEm: hojeEmBrasilia() })
+              .where(and(eq(usuario.id, s.userId), isNull(usuario.bloqueadoEm)))
+              .returning({ id: usuario.id });
+            if (!u) throw new APIError("FORBIDDEN", { message: MENSAGENS.bloqueada, code: CODIGO_BLOQUEADA });
+            return { data: { ipAddress: null, userAgent: null } };
           },
         },
       },
@@ -84,6 +95,8 @@ export function criarAuth(db: BancoPg, { secret, baseURL }: OpcoesAuth) {
         usernameValidator: (u) => /^[a-z0-9_.]+$/.test(u),
         validationOrder: { username: "post-normalization" },
       }),
+      // Obrigatório só para o administrador do app (ADR-016). 5 erros derrubam a tentativa; 10 seguidos travam por 15 minutos.
+      twoFactor({ twoFactorTable: "segundoFator", issuer: "Minha Linha" }),
       nextCookies(), // sempre o último: grava o cookie de sessão nas server actions
     ],
   });

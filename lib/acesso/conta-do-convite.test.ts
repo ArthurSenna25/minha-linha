@@ -29,6 +29,7 @@ beforeAll(async () => {
   await migrate(db, { migrationsFolder: join(process.cwd(), "drizzle") });
   auth = criarAuth(db, opcoes);
   admin = (await criarAdministrador(auth, db, { usuario: "painel", nome: "Painel", senha: SENHA })).id;
+  await db.update(schema.usuario).set({ twoFactorEnabled: true }).where(eq(schema.usuario.id, admin));
   empresaId = (await como(admin, (d) => criarEmpresa(d, admin, "Transportadora Exemplo"))).id;
 }, 60_000);
 afterAll(async () => {

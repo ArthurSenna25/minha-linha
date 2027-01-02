@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FormSair } from "@/app/entrar/form-sair";
 import { sair } from "@/app/entrar/acoes";
 import { listarEmpresas } from "@/lib/acesso/acesso";
-import { exigirSessao } from "@/lib/auth";
+import { exigirAdministrador } from "@/lib/auth";
 import { comoUsuario } from "@/lib/db/como-usuario";
 import { NovaEmpresa } from "./nova-empresa";
+import { SenhaNova } from "./senha-nova";
 
 export const metadata: Metadata = { title: "Empresas · Minha Linha" };
 
 /** Só o administrador do app. Não mostra nada de entrega: só empresas e situação. */
 async function Empresas() {
-  const { user } = await exigirSessao();
-  if (!user.administrador) notFound();
+  const { user } = await exigirAdministrador();
   const lista = await comoUsuario(user.id, listarEmpresas);
   return (
     <div className="flex flex-col gap-6">
@@ -34,6 +33,7 @@ async function Empresas() {
         <p className="text-corpo text-ink-muted">Nenhuma empresa ainda. Crie a primeira e convide o responsável.</p>
       )}
       <NovaEmpresa />
+      <SenhaNova />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
+import { ligarSegundoCodigo } from "./apoio/segundo-codigo";
 import { E2E, usuarioAdmin, usuarioConvidado, usuarioMotorista, usuarioResponsavel } from "./apoio/dados";
 
 async function entrar(page: Page, usuario: string) {
@@ -32,6 +33,7 @@ test("empresa, convite, conta nova, confirmação, motorista que já tem conta e
   // Administrador do app: cai em Empresas, cria uma e convida o responsável.
   await admin.goto("/entrar");
   await entrar(admin, usuarioAdmin(p));
+  await ligarSegundoCodigo(admin);
   await expect(admin).toHaveURL(/\/empresas$/);
   await admin.getByLabel("Nome da empresa nova").fill(nomeEmpresa);
   await admin.getByRole("button", { name: "Criar empresa" }).click();

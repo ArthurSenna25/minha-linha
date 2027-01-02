@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getSessao } from "@/lib/auth";
@@ -25,7 +26,12 @@ export default function EntrarPage() {
         <p className="text-apoio text-ink-muted">Entre para montar a linha do dia.</p>
       </header>
       <FormularioEntrar />
-      <p className="text-apoio text-ink-muted">Esqueceu a senha? Fale com quem criou sua conta.</p>
+      <div className="flex flex-col gap-1">
+        <p className="text-apoio text-ink-muted">Esqueceu a senha? Peça um link de senha nova a quem convidou você.</p>
+        <Link href="/privacidade" className="inline-flex min-h-12 items-center self-start text-apoio underline underline-offset-4">
+          Privacidade
+        </Link>
+      </div>
     </main>
   );
 }

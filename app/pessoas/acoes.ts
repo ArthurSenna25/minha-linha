@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { comRecusa, criarConvite, criarEmpresa, lerEmpresa, mudarPapel, resolverConvite, sairDaEmpresa, suspenderEmpresa, tirarAcesso, type Resultado } from "@/lib/acesso/acesso";
-import { conviteSchema, empresaSchema, LIMITE_CONVITE, papelSchema, textoDoConvite } from "@/lib/acesso/regras";
+import { acharConta, comRecusa, criarConvite, criarEmpresa, criarLinkSenha, lerEmpresa, mudarPapel, resolverConvite, sairDaEmpresa, suspenderEmpresa, tirarAcesso, type Resultado } from "@/lib/acesso/acesso";
+import { conviteSchema, empresaSchema, LIMITE_CONVITE, linkSenhaAdminSchema, linkSenhaSchema, papelSchema, textoDoConvite, textoDoLinkSenha } from "@/lib/acesso/regras";
 import { getLimitador, getSessao, opcoesAuth } from "@/lib/auth";
 import { resumirErro } from "@/lib/auth/entrar";
-import { MENSAGENS } from "@/lib/auth/regras";
+import { LIMITE_LINK_SENHA, MENSAGENS } from "@/lib/auth/regras";
 import type { BancoPg } from "@/lib/db";
 import { comoUsuario } from "@/lib/db/como-usuario";
 
@@ -76,6 +76,56 @@ export async function convidarAcao(_: EstadoConvite, form: FormData): Promise<Es
     return { pronto: { nome: v.data.nome, link, texto: textoDoConvite({ nome: v.data.nome, empresa: r.empresa, papel: v.data.papel, link }) } };
   } catch (e) {
     console.error("[convidar] falha:", resumirErro(e));
+    return { erro: FALHA, nome };
+  }
+}
+
+export type RespostaLink = { ok: true; link: string; texto: string } | { ok: false; erro: string };
+
+const podeGerarLink = (eu: string) => getLimitador().consumir(`senha:link:${eu}`, LIMITE_LINK_SENHA.criar.max, LIMITE_LINK_SENHA.criar.janelaSeg);
+const linkDaSenha = (codigo: string, nome: string) => {
+  const link = new URL(`/senha/${codigo}`, opcoesAuth().baseURL).toString();
+  return { link, texto: textoDoLinkSenha({ nome, link }) };
+};
+
+/** Em Pessoas: link de senha nova para quem a empresa convidou. Se pode ou não, é o banco que decide. */
+export async function linkSenhaAcao(empresaId: string, usuarioId: string, nome: string): Promise<RespostaLink> {
+  const sessao = await getSessao();
+  if (!sessao) return { ok: false, erro: SEM_SESSAO };
+  const v = linkSenhaSchema.safeParse({ empresaId, usuarioId });
+  if (!v.success) return { ok: false, erro: RECUSA.negado };
+  const eu = sessao.user.id;
+  try {
+    const lim = await podeGerarLink(eu);
+    if (!lim.ok) return { ok: false, erro: MENSAGENS.muitasTentativas(Math.ceil(lim.esperarSeg / 60)) };
+    const r = await comoUsuario(eu, (db) => criarLinkSenha(db, v.data.empresaId, v.data.usuarioId));
+    return r.ok ? { ok: true, ...linkDaSenha(r.codigo, String(nome).slice(0, 80)) } : { ok: false, erro: RECUSA.negado };
+  } catch (e) {
+    console.error("[link de senha] falha:", resumirErro(e));
+    return { ok: false, erro: FALHA };
+  }
+}
+
+/** Em Empresas: o administrador do app gera pelo usuário que a pessoa disse. */
+export async function linkSenhaAdminAcao(_: EstadoConvite, form: FormData): Promise<EstadoConvite> {
+  const nome = String(form.get("usuario") ?? "").slice(0, 60);
+  const sessao = await getSessao();
+  if (!sessao) return { erro: SEM_SESSAO, nome };
+  const v = linkSenhaAdminSchema.safeParse({ usuario: nome });
+  if (!v.success) return { erro: "Escreva o usuário da pessoa, sem espaço.", nome };
+  const eu = sessao.user.id;
+  try {
+    const lim = await podeGerarLink(eu);
+    if (!lim.ok) return { erro: MENSAGENS.muitasTentativas(Math.ceil(lim.esperarSeg / 60)), nome };
+    const r = await comoUsuario(eu, async (db) => {
+      const conta = await acharConta(db, v.data.usuario);
+      const criado = conta ? await criarLinkSenha(db, null, conta.id) : null;
+      return conta && criado?.ok ? { nome: conta.nome, codigo: criado.codigo } : null;
+    });
+    if (!r) return { erro: "Não achei uma conta ativa com esse usuário. Confira com a pessoa.", nome };
+    return { pronto: { nome: r.nome, ...linkDaSenha(r.codigo, r.nome) } };
+  } catch (e) {
+    console.error("[link de senha] falha:", resumirErro(e));
     return { erro: FALHA, nome };
   }
 }

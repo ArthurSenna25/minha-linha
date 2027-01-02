@@ -3,6 +3,7 @@
  *   pnpm conta:senha -- --usuario joao         põe uma senha nova e derruba os aparelhos
  *   pnpm conta:bloquear -- --usuario joao      bloqueia e derruba os aparelhos na hora
  *   pnpm conta:desbloquear -- --usuario joao   libera de novo
+ *   pnpm conta:tirar-codigo -- --usuario joao  tira o segundo código (celular e códigos de reserva perdidos)
  * A senha é pedida no terminal (não aparece). Nunca passe a senha como argumento.
  */
 import { parseArgs } from "node:util";
@@ -10,15 +11,15 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "../lib/db/schema";
 import { criarAuth } from "../lib/auth/config";
-import { mudarBloqueio, redefinirSenha } from "../lib/auth/conta";
+import { mudarBloqueio, redefinirSenha, tirarSegundoCodigo } from "../lib/auth/conta";
 import { SENHA_MIN } from "../lib/auth/regras";
 import { pedirSenhaNova } from "./apoio/perguntar-senha";
 
 async function main() {
   const [oQue, ...resto] = process.argv.slice(2).filter((a) => a !== "--");
   const { values } = parseArgs({ args: resto, options: { usuario: { type: "string" } } });
-  if (!values.usuario || !["senha", "bloquear", "desbloquear"].includes(oQue)) {
-    console.error("Uso: pnpm conta:senha -- --usuario joao   (ou conta:bloquear, conta:desbloquear)");
+  if (!values.usuario || !["senha", "bloquear", "desbloquear", "tirar-codigo"].includes(oQue)) {
+    console.error("Uso: pnpm conta:senha -- --usuario joao   (ou conta:bloquear, conta:desbloquear, conta:tirar-codigo)");
     process.exitCode = 1;
     return;
   }
@@ -47,6 +48,9 @@ async function main() {
     if (senha) {
       await redefinirSenha(criarAuth(db, { secret, baseURL }), db, { usuario: values.usuario, senha });
       console.log("Senha trocada. Todos os aparelhos vão pedir a senha nova.");
+    } else if (oQue === "tirar-codigo") {
+      await tirarSegundoCodigo(db, values.usuario);
+      console.log("Segundo código tirado e aparelhos derrubados. No próximo acesso, o app pede para ligar de novo.");
     } else {
       await mudarBloqueio(db, values.usuario, oQue === "bloquear");
       console.log(oQue === "bloquear" ? "Conta bloqueada e aparelhos derrubados." : "Conta liberada.");

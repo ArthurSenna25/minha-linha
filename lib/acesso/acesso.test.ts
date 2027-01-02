@@ -7,6 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { hashDoCodigo } from "@/lib/auth/codigo";
 import type { BancoPg } from "@/lib/db";
 import { abrirComo } from "@/lib/db/como-usuario";
 import * as schema from "@/lib/db/schema";
@@ -17,7 +18,6 @@ import {
   convitesEsperando,
   criarConvite,
   criarEmpresa,
-  hashDoCodigo,
   lerEmpresa,
   listarEmpresas,
   minhasEmpresas,
@@ -61,7 +61,7 @@ beforeAll(async () => {
   pg = new PGlite();
   db = drizzle(pg, { schema });
   await migrate(db, { migrationsFolder: join(process.cwd(), "drizzle") });
-  await pg.exec(`insert into usuario (id, nome, email, usuario, administrador) select x, initcap(x), x||'@exemplo.invalid', x, x = 'admin'
+  await pg.exec(`insert into usuario (id, nome, email, usuario, administrador, segundo_codigo) select x, initcap(x), x||'@exemplo.invalid', x, x = 'admin', x = 'admin'
     from unnest(array['admin','resp','resp2','desp','desp2','moto','moto2','fora','outro']) x`);
 }, 60_000);
 afterAll(async () => {

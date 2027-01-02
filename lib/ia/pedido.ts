@@ -15,6 +15,7 @@ const IMAGEM = ["image/jpeg", "image/png", "image/webp"];
 
 export const MENSAGENS_IA = {
   sessao: "Sua sessão acabou. Entre de novo.",
+  semAutorizacao: "Falta sua autorização para a leitura automática. Volte, toque de novo em como veio a lista e autorize, ou digite as paradas.",
   vazio: "Não recebi a lista. Cole o texto, grave um áudio ou tire uma foto.",
   grande: "Ficou grande demais. Grave em partes menores ou mande menos fotos.",
   formato: "Não consegui abrir esse arquivo. Tente de novo pelo botão do app.",

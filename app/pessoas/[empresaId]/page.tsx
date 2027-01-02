@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 import { convitesDaEmpresa, lerEmpresa, minhasEmpresas, pessoasDaEmpresa } from "@/lib/acesso/acesso";
-import { NOME_PAPEL, PAPEIS, papeisQuePodeDar } from "@/lib/acesso/regras";
-import { exigirSessao } from "@/lib/auth";
+import { fraseUltimoUso, NOME_PAPEL, PAPEIS, papeisQuePodeDar } from "@/lib/acesso/regras";
+import { exigirAdministrador, exigirSessao } from "@/lib/auth";
 import { comoUsuario } from "@/lib/db/como-usuario";
+import { hojeEmBrasilia } from "@/lib/painel/regras";
 import { CancelarConvite, ConfirmarPessoa, MexerNoAcesso, SuspenderEmpresa } from "../botoes";
 import { Convidar } from "../convidar";
 
@@ -21,6 +22,8 @@ async function Pessoas({ params }: { params: Promise<{ empresaId: string }> }) {
   const id = z.uuid().safeParse((await params).empresaId);
   if (!id.success) notFound();
   const admin = !!user.administrador;
+  if (admin) await exigirAdministrador();
+  const hoje = hojeEmBrasilia();
   const d = await comoUsuario(user.id, async (db) => {
     const empresa = await lerEmpresa(db, id.data);
     if (!empresa) return null;
@@ -58,6 +61,7 @@ async function Pessoas({ params }: { params: Promise<{ empresaId: string }> }) {
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {pessoas.map((p) => {
               const eu = p.usuarioId === user.id;
+              const uso = fraseUltimoUso(p.ultimoUso, hoje);
               return (
                 <li key={p.vinculoId} className={`flex min-h-16 items-center gap-2 py-2 pr-1 pl-4 ${cartao}`}>
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -74,9 +78,15 @@ async function Pessoas({ params }: { params: Promise<{ empresaId: string }> }) {
                     <span className="truncate text-apoio text-ink-muted">
                       {NOME_PAPEL[p.papel]} · {p.usuario}
                     </span>
+                    {eu ? null : (
+                      <span className={uso.parado ? "text-apoio font-semibold" : "text-apoio text-ink-muted"} style={uso.parado ? { color: "var(--duvidoso-ink)" } : undefined}>
+                        {uso.texto}
+                        {uso.parado ? ". Ainda precisa do acesso?" : ""}
+                      </span>
+                    )}
                   </span>
                   {!eu && !admin && podeDar.includes(p.papel) ? (
-                    <MexerNoAcesso vinculoId={p.vinculoId} nome={p.nome} papel={p.papel} mudarPara={podeDar.length > 1 ? PAPEIS.filter((x) => x !== p.papel) : []} />
+                    <MexerNoAcesso vinculoId={p.vinculoId} nome={p.nome} papel={p.papel} mudarPara={podeDar.length > 1 ? PAPEIS.filter((x) => x !== p.papel) : []} senha={p.podeSenha ? { empresaId: empresa.id, usuarioId: p.usuarioId } : null} />
                   ) : null}
                 </li>
               );
@@ -112,6 +122,11 @@ async function Pessoas({ params }: { params: Promise<{ empresaId: string }> }) {
           <Convidar empresaId={empresa.id} papeis={podeDar} />
         </section>
       )}
+      {admin || podeDar.includes("responsavel") ? (
+        <Link href={`/pessoas/${empresa.id}/historico`} className="inline-flex min-h-12 items-center self-start text-corpo font-semibold underline underline-offset-4">
+          Histórico de acessos
+        </Link>
+      ) : null}
       {admin ? <SuspenderEmpresa empresaId={empresa.id} nome={empresa.nome} suspensa={suspensa} /> : null}
     </div>
   );

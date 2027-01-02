@@ -3,14 +3,12 @@
  * funções `privado.*` da migração 0006 recusam o que a pessoa não pode, mesmo se a tela errar.
  * Cada mudança anota quem fez no registro de segurança, na mesma transação.
  */
-import { createHash, randomBytes } from "node:crypto";
 import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
 import { empresa, eventoSeguranca, linkAcesso, vinculo } from "@/lib/db/schema";
+import { hashDoCodigo, novoCodigo } from "@/lib/auth/codigo";
 import type { TipoEvento } from "@/lib/auth/registro";
 import { CONVITE_HORAS, podeMontarLinha, type Papel } from "./regras";
-
-export const hashDoCodigo = (codigo: string) => createHash("sha256").update(codigo).digest("hex");
 
 /** Linhas de uma função do banco (postgres.js devolve a lista; o PGlite, um objeto com rows). */
 async function linhasDe<T>(db: BancoPg, consulta: SQL): Promise<T[]> {
@@ -77,9 +75,13 @@ export interface Pessoa {
   nome: string;
   usuario: string | null;
   papel: Papel;
+  /** AAAA-MM-DD, só o dia. Vazio = não usou desde 02/01/2027. */
+  ultimoUso: string | null;
+  /** Posso gerar link de senha nova para ela (quem decide é privado.pode_dar_senha). */
+  podeSenha: boolean;
 }
 export const pessoasDaEmpresa = (db: BancoPg, empresaId: string) =>
-  linhasDe<Pessoa>(db, sql`select vinculo_id "vinculoId", usuario_id "usuarioId", nome, usuario, papel from privado.pessoas(${empresaId}::uuid)`);
+  linhasDe<Pessoa>(db, sql`select vinculo_id "vinculoId", usuario_id "usuarioId", nome, usuario, papel, ultimo_uso::text "ultimoUso", pode_senha "podeSenha" from privado.pessoas(${empresaId}::uuid)`);
 
 export interface Convite {
   id: string;
@@ -119,7 +121,35 @@ export async function verConvite(db: BancoPg, codigo: string): Promise<ConviteAb
   return c ?? null;
 }
 
+export interface Acontecimento {
+  /** ISO, em UTC. */
+  quando: string;
+  tipo: TipoEvento;
+  /** Quem fez, se não fui eu. */
+  quem: string | null;
+  /** Com quem, se não foi comigo. */
+  alvo: string | null;
+  empresa: string | null;
+}
+const colunasHistorico = sql`to_char(quando at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') quando, tipo, quem, alvo, empresa`;
+export const meuHistorico = (db: BancoPg, limite = 50) => linhasDe<Acontecimento>(db, sql`select ${colunasHistorico} from privado.meu_historico(${limite}::int)`);
+export const historicoDaEmpresa = (db: BancoPg, empresaId: string, limite = 200) =>
+  linhasDe<Acontecimento>(db, sql`select ${colunasHistorico} from privado.historico_da_empresa(${empresaId}::uuid, ${limite}::int)`);
+
 // ---------- Mudar ----------
+
+/** Link para a pessoa criar senha nova. `empresaId` vazio = administrador do app. Quem pode, o banco decide. */
+export async function criarLinkSenha(db: BancoPg, empresaId: string | null, usuarioId: string) {
+  const codigo = novoCodigo();
+  const [r] = await linhasDe<{ ok: boolean }>(db, sql`select privado.criar_link_senha(${empresaId}::uuid, ${usuarioId}, ${hashDoCodigo(codigo)}) ok`);
+  return r?.ok ? { ok: true as const, codigo } : { ok: false as const, motivo: "negado" as const };
+}
+
+/** Só o administrador do app acha conta pelo usuário. */
+export async function acharConta(db: BancoPg, usuario: string): Promise<{ id: string; nome: string } | null> {
+  const [u] = await linhasDe<{ id: string; nome: string }>(db, sql`select id, nome from privado.achar_conta(${usuario})`);
+  return u ?? null;
+}
 
 /** Só o administrador do app (política empresa_criar). */
 export async function criarEmpresa(db: BancoPg, eu: string, nome: string) {
@@ -141,7 +171,7 @@ export async function suspenderEmpresa(db: BancoPg, eu: string, id: string, susp
 
 /** Devolve o código uma única vez: no banco fica só o hash. */
 export async function criarConvite(db: BancoPg, eu: string, dados: { empresaId: string; nome: string; papel: Papel }) {
-  const codigo = randomBytes(32).toString("base64url");
+  const codigo = novoCodigo();
   await db.insert(linkAcesso).values({
     codigoHash: hashDoCodigo(codigo),
     empresaId: dados.empresaId,

@@ -76,6 +76,14 @@ export const tipoEventoSeguranca = pgEnum("tipo_evento_seguranca", [
   "acesso_recusado",
   "acesso_tirado",
   "papel_mudado",
+  "link_senha_criado",
+  "link_senha_usado",
+  "segundo_codigo_ligado",
+  "segundo_codigo_recusado",
+  "codigo_reserva_usado",
+  "segundo_codigo_tirado",
+  "dados_baixados",
+  "conta_excluida",
 ]);
 
 // ---------- Better Auth ----------
@@ -100,6 +108,15 @@ export const usuario = pgTable(
     administrador: boolean().notNull().default(false),
     /** A empresa só poderá gerar senha nova para conta que nasceu de um convite dela. */
     criadaPorConvite: boolean("criada_por_convite").notNull().default(false),
+    /** Entra com senha e mais o código do aplicativo autenticador. Obrigatório para o administrador (ADR-016). */
+    twoFactorEnabled: boolean("segundo_codigo").notNull().default(false),
+    /** Só o dia, para a empresa enxergar acesso parado. */
+    ultimoUsoEm: date("ultimo_uso_em"),
+    /** Última versão do aviso de privacidade que a pessoa disse ter lido, e quando. */
+    privacidadeVersao: integer("privacidade_versao").notNull().default(0),
+    privacidadeEm: timestamp("privacidade_em", { withTimezone: true }),
+    /** Autorizou mandar a lista para a IA. Vazio = não autorizou ou tirou a autorização. */
+    iaAceitaEm: timestamp("ia_aceita_em", { withTimezone: true }),
     createdAt: agora("criado_em").$defaultFn(() => new Date()),
     updatedAt: agora("atualizado_em").$defaultFn(() => new Date()).$onUpdate(() => new Date()),
   },
@@ -160,6 +177,46 @@ export const verificacao = pgTable(
     updatedAt: agora("atualizado_em").$defaultFn(() => new Date()).$onUpdate(() => new Date()),
   },
   (t) => [index("verificacao_identificador_idx").on(t.identifier)],
+).enableRLS();
+
+/** Segredo do aplicativo autenticador e códigos de reserva, os dois cifrados pelo Better Auth. Só o login lê. */
+export const segundoFator = pgTable(
+  "segundo_fator",
+  {
+    id: text().primaryKey(),
+    secret: text("segredo").notNull(),
+    backupCodes: text("codigos_reserva").notNull(),
+    userId: text("usuario_id")
+      .notNull()
+      .references(() => usuario.id, { onDelete: "cascade" }),
+    verified: boolean("verificado").notNull().default(false),
+    failedVerificationCount: integer("falhas").notNull().default(0),
+    lockedUntil: timestamp("travado_ate", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("segundo_fator_usuario_uq").on(t.userId)],
+).enableRLS();
+
+/**
+ * Link para criar senha nova: uso único, 1 hora, só o hash guardado. Ninguém lê nem escreve direto:
+ * cria-se por `privado.criar_link_senha` (que confere quem pode) e só o login usa.
+ */
+export const linkSenha = pgTable(
+  "link_senha",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    codigoHash: text("codigo_hash").notNull().unique(),
+    usuarioId: text("usuario_id")
+      .notNull()
+      .references(() => usuario.id, { onDelete: "cascade" }),
+    /** Vazio = gerado pelo administrador do app. */
+    empresaId: uuid("empresa_id").references(() => empresa.id, { onDelete: "cascade" }),
+    criadoPor: text("criado_por")
+      .notNull()
+      .references(() => usuario.id, { onDelete: "cascade" }),
+    expiraEm: timestamp("expira_em", { withTimezone: true }).notNull(),
+    usadoEm: timestamp("usado_em", { withTimezone: true }),
+  },
+  (t) => [index("link_senha_usuario_idx").on(t.usuarioId)],
 ).enableRLS();
 
 // ---------- Domínio ----------
@@ -439,6 +496,7 @@ export const eventoSeguranca = pgTable(
     pgPolicy("evento_seguranca_anota", { for: "insert", to: appWeb, withCheck: sql`${t.atorId} = ${EU}` }),
     index("evento_seguranca_empresa_idx").on(t.empresaId, t.criadoEm),
     index("evento_seguranca_usuario_idx").on(t.usuarioId, t.criadoEm),
+    index("evento_seguranca_ator_idx").on(t.atorId, t.criadoEm),
     index("evento_seguranca_criado_idx").on(t.criadoEm),
   ],
 ).enableRLS();
