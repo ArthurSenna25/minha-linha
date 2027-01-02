@@ -5,12 +5,13 @@ import { Button, Icon, TextField } from "@/components/ui";
 import { paradaVazia, type Parada } from "@/lib/ia/esquema";
 import { chaveRascunhoNova } from "@/lib/limpar-celular";
 import { Conferencia } from "../conferencia";
+import { AutorizarIa, useIaAutorizada } from "./autorizar-ia";
 import { Gravador } from "./gravador";
 import { LerFotos, MAX_FOTOS } from "./fotos";
 import { lerLista } from "./ler-lista";
 
 type Modo = "escolher" | "colar" | "gravar" | "foto";
-type Etapa = { k: Modo } | { k: "lendo"; de: Modo } | { k: "conferir"; paradas: Parada[] };
+type Etapa = { k: Modo } | { k: "autorizar"; para: Modo } | { k: "lendo"; de: Modo } | { k: "conferir"; paradas: Parada[] };
 
 const nada = () => () => {};
 
@@ -29,6 +30,7 @@ export function MontarLinha({ usuarioId }: { usuarioId: string }) {
   const [etapa, setEtapa] = useState<Etapa>({ k: "escolher" });
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState("");
+  const { autorizada } = useIaAutorizada();
 
   const local = useSyncExternalStore(nada, () => localStorage.getItem(chave), () => null);
   let rascunho: Parada[] | null = null;
@@ -45,7 +47,7 @@ export function MontarLinha({ usuarioId }: { usuarioId: string }) {
 
   function ir(k: Modo) {
     setErro("");
-    setEtapa({ k });
+    setEtapa(k === "escolher" || autorizada ? { k } : { k: "autorizar", para: k });
   }
 
   async function ler(de: Modo, corpo: FormData) {
@@ -61,6 +63,9 @@ export function MontarLinha({ usuarioId }: { usuarioId: string }) {
   }
 
   if (etapa.k === "conferir") return <Conferencia inicial={etapa.paradas} chaveLocal={chave} />;
+
+  if (etapa.k === "autorizar")
+    return <AutorizarIa onSim={() => setEtapa({ k: etapa.para })} onNao={() => conferir([paradaVazia()])} onVoltar={() => setEtapa({ k: "escolher" })} />;
 
   if (etapa.k === "lendo")
     return (

@@ -48,6 +48,13 @@ export function CriarConta({ codigo, nome, minimo }: { codigo: string; nome: str
         Mostrar a senha
       </label>
       {estado.erro ? <AvisoErro>{estado.erro}</AvisoErro> : null}
+      <p className="text-apoio text-ink-muted">
+        Ao criar a conta, você diz que leu o{" "}
+        <a href="/privacidade" target="_blank" className="underline underline-offset-4">
+          aviso de privacidade
+        </a>
+        .
+      </p>
       <Button type="submit" loading={enviando} loadingLabel="Criando…">
         Criar conta e aceitar
       </Button>

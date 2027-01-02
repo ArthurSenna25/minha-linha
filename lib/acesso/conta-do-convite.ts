@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { BancoPg } from "@/lib/db";
 import { criarAuth, type OpcoesAuth } from "@/lib/auth/config";
 import { criarConta, UsuarioEmUso } from "@/lib/auth/conta";
+import { PRIVACIDADE_VERSAO } from "@/lib/privacidade/regras";
 import { aceitarConvite } from "./acesso";
 
 class ConviteNaoVale extends Error {}
@@ -17,7 +18,7 @@ export async function criarContaDoConvite(
 ): Promise<{ ok: true } | { ok: false; motivo: "usuario" | "convite" }> {
   try {
     await db.transaction(async (tx) => {
-      const { id } = await criarConta(criarAuth(tx, opcoes), dados, { criadaPorConvite: true });
+      const { id } = await criarConta(criarAuth(tx, opcoes), dados, { criadaPorConvite: true, privacidadeVersao: PRIVACIDADE_VERSAO, privacidadeEm: new Date() });
       await tx.execute(sql`select set_config('app.usuario_id', ${id}, true)`);
       if (!(await aceitarConvite(tx, dados.codigo))) throw new ConviteNaoVale();
     });

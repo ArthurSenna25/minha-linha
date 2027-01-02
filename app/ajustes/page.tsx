@@ -41,6 +41,9 @@ export default function AjustesPage() {
       <Link href="/ajustes/conta" className="inline-flex min-h-12 items-center self-start text-corpo font-semibold underline underline-offset-4">
         Senha e aparelhos
       </Link>
+      <Link href="/ajustes/privacidade" className="inline-flex min-h-12 items-center self-start text-corpo font-semibold underline underline-offset-4">
+        Seus dados e privacidade
+      </Link>
     </main>
   );
 }

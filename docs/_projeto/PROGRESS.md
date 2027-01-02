@@ -1,6 +1,6 @@
 # PROGRESS — Minha Linha (manter ≤ 40 linhas; o Claude lê só isto ao retomar)
 
-**Nível:** N4 + IA (ADR-011) · **Fase atual:** piloto (ajustes do motorista) · **Atualizado:** 30/12/2026
+**Nível:** N4 + IA (ADR-011) · **Fase atual:** piloto (ajustes do motorista) · **Atualizado:** 02/01/2027
 
 ## Feito
 - Planejamento: PLANO-MESTRE, PRODUCT, ADRS, UX-E-USABILIDADE, prompts.
@@ -226,7 +226,17 @@
 - `pnpm teste:exemplo` enche a empresa de teste com dados inventados a partir de hoje; rodar de novo no dia de mostrar. `pnpm teste:apagar` tira tudo.
 - Verificado: lint, tipos, 309 Vitest, build, e2e no Chromium 360, 390 e 1366 (painel do dono, despachante, convite, início, conta); telas conferidas em 390, 820, 1366 e 1920. Postgres 16 com 98 mil paradas: cada leitura até 21 ms; limpeza e volta da migração testadas.
 - NÃO verificado: celular real, iPhone/WebKit, impressão em papel, WhatsApp de verdade, limites com uma empresa de verdade.
-- Falta: regras por empresa (limites), histórico e privacidade (fase 4).
+- Falta: regras por empresa (limites).
+
+## Acessos e privacidade (02/01/2027) — ADR-016
+- Senha esquecida: link de 60 min e uso único, em Pessoas (empresa) ou Empresas (administrador do app), `/senha/[codigo]`.
+- Segundo código obrigatório para o administrador do app (`/ajustes/conta/codigo`, `/entrar/codigo`); perdeu tudo: `pnpm conta:tirar-codigo -- --usuario x`.
+- Histórico em `/ajustes/conta` e `/pessoas/[empresa]/historico`; aviso de acesso parado há 30 dias.
+- `/privacidade` (aviso com versão), `/ajustes/privacidade` (IA, cópia, excluir conta), prazos na limpeza diária. Registro: PRIVACIDADE.md.
+- Migração 0011: `link_senha`, `segundo_fator`, colunas em `usuario` e funções `privado.*`. Aplicar ANTES de publicar. Próxima livre: 0012. Variável opcional nova: `CONTATO_PRIVACIDADE`.
+- De passagem: `text-corpo-forte` não existia no Tailwind, e os subtítulos do app inteiro saíam sem destaque.
+- Verificado: lint, tipos, Vitest, build, e2e no Chromium 360 e 390; telas conferidas em 360, 390 e 1280. Postgres 16 com dono sem superusuário, 3 mil contas e 300 mil eventos: leituras até 72 ms; ida, volta e ida de novo da migração.
+- NÃO verificado: celular real, iPhone/WebKit, aplicativo de senhas de verdade, WhatsApp de verdade, produção.
 ## Próximo (1 fase)
 - Em paralelo: F2a setup sem chaves (PASSO-A-PASSO.md §3), pode rodar antes da F0 acabar.
 - F0: conversa com o motorista-piloto, foto do papel, registro de 1 dia, teste do Spoke, spike (geo ≥ 90%, IA ≥ 95%).
@@ -248,6 +258,6 @@
 ## Mudanças de escopo aprovadas
 - —
 ## Backlog
-- Linhas próprias de quem parou de abrir o app continuam no banco (a limpeza de 90 dias é só da empresa) · janelas de horário (Route Planner do Geoapify ou VROOM) · foto do canhoto · comando de voz "próxima" · app nativo/geofence · multi-empresa.
+- Decidir a IA para empresas antes do primeiro cliente (ADR-016) · segundo código opcional para responsável e despachante · janelas de horário (Route Planner do Geoapify ou VROOM) · foto do canhoto · comando de voz "próxima" · app nativo/geofence · multi-empresa.
 ## Consumo
 - —

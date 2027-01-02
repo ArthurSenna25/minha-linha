@@ -63,7 +63,7 @@ beforeAll(async () => {
   pg = new PGlite();
   db = drizzle(pg, { schema });
   await migrate(db, { migrationsFolder: join(process.cwd(), "drizzle") });
-  await pg.exec(`insert into usuario (id, nome, email, usuario, administrador) select x, initcap(x), x||'@exemplo.invalid', x, x = 'admin'
+  await pg.exec(`insert into usuario (id, nome, email, usuario, administrador, segundo_codigo) select x, initcap(x), x||'@exemplo.invalid', x, x = 'admin', x = 'admin'
     from unnest(array['admin','resp','desp','desp2','joao','paulo','avulso','outrodesp','outromoto']) x;
     insert into empresa (id, nome) values ('${E1}', 'Transportadora Exemplo'), ('${E2}', 'Outra Exemplo')`);
 }, 60_000);
@@ -277,15 +277,18 @@ describe("quem pode", () => {
 });
 
 describe("limpeza dos 90 dias", () => {
-  it("apaga de vez a linha da empresa vencida, guarda a que ainda vale e não encosta na linha própria", async () => {
+  it("apaga de vez a linha da empresa vencida, guarda a que ainda vale; a própria só some se ele parou de abrir o app", async () => {
     const [limite, vencida] = [somarDias(HOJE, -90), somarDias(HOJE, -91)];
     const velha = await diaDoJoao(vencida);
     await resolver([velha.b], "base");
     await resolver([velha.c], { motoristaId: "paulo", data: limite });
     const minha = (await como("joao", (d) => salvarLinha(d, "joao", { paradas: [{ ...paradaVazia(), endereco: "Rua Minha, 1" }] })))!;
-    await pg.exec(`update linha set data = '${vencida}' where id = '${minha}'; update servico set criado_em = now() - interval '91 days'`);
+    await pg.exec(`update linha set data = '${limite}' where id = '${minha}'; update servico set criado_em = now() - interval '91 days'`);
     expect(await faxina(db)).toBe(true);
-    expect((await pg.query("select data::text, empresa_id is null minha from linha order by data")).rows).toEqual([{ data: vencida, minha: true }, { data: limite, minha: false }]);
+    expect((await pg.query("select data::text, empresa_id is null minha from linha order by 2")).rows).toEqual([{ data: limite, minha: false }, { data: limite, minha: true }]);
+    await pg.exec(`update linha set data = '${vencida}' where id = '${minha}'`);
+    expect(await faxina(db)).toBe(true);
+    expect(await contar("linha", `id = '${minha}'`)).toBe(0);
     // Só sobra o serviço que ainda tem tentativa guardada.
     expect(await contar("servico")).toBe(1);
     expect(await contar("evento", `linha_id = '${velha.id}'`)).toBe(0);

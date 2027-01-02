@@ -11,9 +11,11 @@ import { dataPorExtenso, diasFechados, guardadaAte, limparLinhasVencidas, linhaD
 import { meusVencimentos } from "@/lib/gestao/frota";
 import { NOME_DOCUMENTO, quandoVence } from "@/lib/gestao/regras";
 import { hojeEmBrasilia } from "@/lib/painel/regras";
+import { PRIVACIDADE_VERSAO } from "@/lib/privacidade/regras";
 import { frasesDoDia } from "@/lib/rota/dia";
 import { sair } from "../entrar/acoes";
 import { FormSair } from "../entrar/form-sair";
+import { AvisoPrivacidade } from "./aviso-privacidade";
 import { Copias } from "./copias";
 
 export const metadata: Metadata = { title: "Início · Minha Linha" };
@@ -150,6 +152,7 @@ async function Painel() {
         </Link>
       ) : null}
       {dirige ? <SeguirLinhaDoDia linhas={enviadas} /> : null}
+      {(user.privacidadeVersao ?? 0) < PRIVACIDADE_VERSAO ? <AvisoPrivacidade /> : null}
       {historico.length ? (
         <section aria-label="Dias anteriores" className="flex flex-col gap-2">
           <h2 className="text-rotulo text-ink-muted">Dias anteriores</h2>

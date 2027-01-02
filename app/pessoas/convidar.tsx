@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { AvisoErro, Button, TextField } from "@/components/ui";
 import { CONVITE_HORAS, EXPLICA_PAPEL, NOME_PAPEL, type Papel } from "@/lib/acesso/regras";
 import { convidarAcao, type EstadoConvite } from "./acoes";
+import { LinkPronto } from "./link-pronto";
 
 export function Convidar({ empresaId, papeis }: { empresaId: string; papeis: Papel[] }) {
   // Trocar a chave recomeça o formulário do zero ("Convidar outra pessoa").
@@ -14,7 +15,6 @@ export function Convidar({ empresaId, papeis }: { empresaId: string; papeis: Pap
 function Formulario({ empresaId, papeis, recomecar }: { empresaId: string; papeis: Papel[]; recomecar: () => void }) {
   const [estado, acao, enviando] = useActionState<EstadoConvite, FormData>(convidarAcao, {});
   const [papel, setPapel] = useState<Papel>(papeis[0]);
-  const [copiado, setCopiado] = useState<boolean | null>(null);
   const { pronto } = estado;
 
   if (pronto)
@@ -23,21 +23,7 @@ function Formulario({ empresaId, papeis, recomecar }: { empresaId: string; papei
         <p className="text-corpo">
           Convite de <strong>{pronto.nome}</strong> pronto. Mande só para essa pessoa: ele serve uma vez e vale {CONVITE_HORAS} horas.
         </p>
-        <a href={`https://wa.me/?text=${encodeURIComponent(pronto.texto)}`} target="_blank" rel="noreferrer" className="ml-btn ml-btn--primary no-underline">
-          <span className="ml-btn__label">Enviar pelo WhatsApp</span>
-        </a>
-        <Button
-          variant="secondary"
-          onClick={() =>
-            void navigator.clipboard.writeText(pronto.link).then(
-              () => setCopiado(true),
-              () => setCopiado(false),
-            )
-          }
-        >
-          {copiado ? "Link copiado" : "Copiar o link"}
-        </Button>
-        {copiado === false ? <p className="break-all text-apoio">Não deu para copiar. O link é este: {pronto.link}</p> : null}
+        <LinkPronto link={pronto.link} texto={pronto.texto} />
         <p className="text-apoio text-ink-muted">O link não aparece de novo. Se perder, cancele o convite na lista e faça outro.</p>
         <Button variant="text" onClick={recomecar}>
           Convidar outra pessoa

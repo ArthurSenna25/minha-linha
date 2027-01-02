@@ -3,17 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, TextField } from "@/components/ui";
 import type { Parada } from "@/lib/ia/esquema";
+import { AutorizarIa, useIaAutorizada } from "./nova/autorizar-ia";
 import { Gravador } from "./nova/gravador";
 import { LerFotos } from "./nova/fotos";
 import { lerLista } from "./nova/ler-lista";
 
 type Modo = "escolher" | "gravar" | "foto" | "colar" | "lendo";
+type Entrada = "gravar" | "foto" | "colar";
 
 /** Dentro da folha "Adicionar mais paradas": falar mais, outra foto ou colar mais texto. Entrega as paradas lidas. */
 export function AdicionarMais({ onLidas }: { onLidas: (paradas: Parada[]) => void }) {
   const [modo, setModo] = useState<Modo>("escolher");
   const [texto, setTexto] = useState("");
   const [erro, setErro] = useState("");
+  const { autorizada } = useIaAutorizada();
+  const [pedindo, setPedindo] = useState<Entrada | null>(null);
+  const ir = (m: Entrada) => (autorizada ? setModo(m) : setPedindo(m));
   // A folha pode fechar enquanto lê: resultado que chega depois não mexe na lista. Sempre usa a lista mais nova.
   const vivo = useRef(true);
   const ultima = useRef(onLidas);
@@ -48,6 +53,17 @@ export function AdicionarMais({ onLidas }: { onLidas: (paradas: Parada[]) => voi
     </Button>
   );
 
+  if (pedindo)
+    return (
+      <AutorizarIa
+        onSim={() => {
+          setModo(pedindo);
+          setPedindo(null);
+        }}
+        onVoltar={() => setPedindo(null)}
+      />
+    );
+
   if (modo === "lendo")
     return (
       <div className="flex flex-col items-center gap-4 py-6 text-center" role="status">
@@ -66,13 +82,13 @@ export function AdicionarMais({ onLidas }: { onLidas: (paradas: Parada[]) => voi
       {modo === "escolher" ? (
         <>
           <p className="text-corpo text-ink-muted">As novas entram no fim da lista. O que já está aqui não muda e paradas repetidas não entram de novo.</p>
-          <Button icon="mic" onClick={() => setModo("gravar")}>
+          <Button icon="mic" onClick={() => ir("gravar")}>
             Falar mais paradas
           </Button>
-          <Button variant="secondary" icon="camera" onClick={() => setModo("foto")}>
+          <Button variant="secondary" icon="camera" onClick={() => ir("foto")}>
             Foto ou prints
           </Button>
-          <Button variant="secondary" icon="texto" onClick={() => setModo("colar")}>
+          <Button variant="secondary" icon="texto" onClick={() => ir("colar")}>
             Colar ou digitar
           </Button>
         </>

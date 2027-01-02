@@ -31,6 +31,13 @@ export const usuarioColega = (projeto: string) => `colega.${sufixo(projeto)}`;
 export const usuarioDono = (projeto: string) => `dono.${sufixo(projeto)}`;
 export const usuarioGestaoDespacho = (projeto: string) => `gestao.${sufixo(projeto)}`;
 
+/** Senha esquecida, segundo código e privacidade: cada história muda a conta, então tem gente só dela. */
+export const usuarioAdminCodigo = (projeto: string) => `codigo.${sufixo(projeto)}`;
+export const usuarioEquipe = (projeto: string) => `equipe.${sufixo(projeto)}`;
+export const usuarioEsquecido = (projeto: string) => `esquecido.${sufixo(projeto)}`;
+export const usuarioAvulso = (projeto: string) => `avulso.${sufixo(projeto)}`;
+export const usuarioPrivado = (projeto: string) => `privado.${sufixo(projeto)}`;
+
 export const E2E = {
   portaApp: 3100,
   portaBanco: 5544,
@@ -38,6 +45,7 @@ export const E2E = {
   secret: "segredo-so-de-teste-e2e-0123456789abcdef",
   nomeMotorista: "Motorista Exemplo",
   empresa: "Expresso Exemplo",
+  empresaDosAcessos: "Acessos Exemplo",
   empresaDoDono: "Transportes Exemplo",
   senha: "senha-exemplo-123",
   senhaNova: "girassol canoa tijolo 82",

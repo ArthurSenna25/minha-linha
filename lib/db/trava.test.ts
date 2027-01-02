@@ -27,7 +27,7 @@ const par = (rua: string) => ({ ...paradaVazia(), endereco: rua, cidade: "Lins" 
 
 /** Tabelas com dado de motorista e a coluna que diz de quem é. */
 const DO_DONO = { linha: "usuario_id", parada: "linha_id", evento: "linha_id", endereco_salvo: "usuario_id", uso_api: "usuario_id" } as const;
-const DO_LOGIN = ["sessao", "conta", "verificacao", "limite_tentativa", "evento_seguranca"];
+const DO_LOGIN = ["sessao", "conta", "verificacao", "limite_tentativa", "evento_seguranca", "segundo_fator", "link_senha"];
 /** Só o banco escreve e só uma função dele lê (ADR-015). */
 const DO_BANCO = ["resumo_dia"];
 /** Empresas e papéis: as regras têm teste próprio em lib/acesso/acesso.test.ts, lib/painel/fim.test.ts e lib/gestao/gestao.test.ts. */
@@ -152,7 +152,22 @@ describe("trava por usuário no banco", () => {
 
 describe("ninguém contorna a trava", () => {
   // Quem pode abrir o banco sem identidade: o login, a conta nova do convite (ainda não há usuário), a faxina diária e a própria trava.
-  const LIBERADOS = ["app/ajustes/conta/acoes.ts", "app/ajustes/conta/page.tsx", "app/api/faxina/route.ts", "app/convite/[codigo]/acoes.ts", "app/entrar/acoes.ts", "lib/auth/index.ts", "lib/db/como-usuario.ts", "lib/db/index.ts"];
+  const LIBERADOS = [
+    "app/ajustes/conta/acoes.ts",
+    "app/ajustes/conta/codigo/acoes.ts",
+    "app/ajustes/conta/page.tsx",
+    "app/ajustes/privacidade/acoes.ts", // excluir a conta mexe na senha e nas sessões
+    "app/api/faxina/route.ts",
+    "app/api/meus-dados/route.ts", // só anota que baixou; os dados saem por comoUsuario()
+    "app/convite/[codigo]/acoes.ts",
+    "app/entrar/acoes.ts",
+    "app/entrar/codigo/acoes.ts",
+    "app/senha/[codigo]/acoes.ts",
+    "app/senha/[codigo]/page.tsx",
+    "lib/auth/index.ts",
+    "lib/db/como-usuario.ts",
+    "lib/db/index.ts",
+  ];
   it("getDb() só aparece no login, no convite, na faxina e na trava", () => {
     const usam = ["app", "lib", "components"].flatMap((pasta) =>
       readdirSync(join(process.cwd(), pasta), { recursive: true, encoding: "utf8" })

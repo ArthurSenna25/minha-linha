@@ -49,7 +49,7 @@ beforeAll(async () => {
   pg = new PGlite();
   db = drizzle(pg, { schema });
   await migrate(db, { migrationsFolder: join(process.cwd(), "drizzle") });
-  await pg.exec(`insert into usuario (id, nome, email, usuario, administrador) select x, initcap(x), x||'@exemplo.invalid', x, x = 'admin'
+  await pg.exec(`insert into usuario (id, nome, email, usuario, administrador, segundo_codigo) select x, initcap(x), x||'@exemplo.invalid', x, x = 'admin', x = 'admin'
     from unnest(array['admin','resp','desp','desp2','moto','moto2','avulso','outrodesp','outromoto']) x;
     insert into empresa (id, nome) values ('${E1}', 'Transportadora Exemplo'), ('${E2}', 'Outra Exemplo')`);
 }, 60_000);

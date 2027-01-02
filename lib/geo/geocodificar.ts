@@ -141,7 +141,7 @@ export async function confirmarPonto(
     await db
       .insert(enderecoSalvo)
       .values({ usuarioId, apelido: p.cliente || p.endereco, textoNormalizado: chave, lat: ponto.lat, lng: ponto.lng })
-      .onConflictDoUpdate({ target: [enderecoSalvo.usuarioId, enderecoSalvo.textoNormalizado], set: { lat: ponto.lat, lng: ponto.lng } });
+      .onConflictDoUpdate({ target: [enderecoSalvo.usuarioId, enderecoSalvo.textoNormalizado], set: { lat: ponto.lat, lng: ponto.lng, criadoEm: new Date() } });
   }
   return true;
 }

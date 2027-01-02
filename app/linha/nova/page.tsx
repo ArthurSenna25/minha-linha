@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { podeMontar } from "@/lib/acesso/acesso";
 import { exigirSessao } from "@/lib/auth";
 import { comoUsuario } from "@/lib/db/como-usuario";
+import { IaAutorizada } from "./autorizar-ia";
 import { MontarLinha } from "./montar";
 
 export const metadata: Metadata = { title: "Nova linha · Minha Linha" };
@@ -11,7 +12,11 @@ export const metadata: Metadata = { title: "Nova linha · Minha Linha" };
 async function Nova() {
   const { user } = await exigirSessao();
   if (!(await comoUsuario(user.id, (db) => podeMontar(db, user)))) redirect("/inicio");
-  return <MontarLinha usuarioId={user.id} />;
+  return (
+    <IaAutorizada inicial={!!user.iaAceitaEm}>
+      <MontarLinha usuarioId={user.id} />
+    </IaAutorizada>
+  );
 }
 
 export default function NovaLinhaPage() {
